@@ -2235,7 +2235,6 @@ async function submitZelleNotification() {
         member_id:      currentMember.id,
         year:           fiscalYear,
         amount:         totalAmountCents / 100,
-        amount_cents:   totalAmountCents,
         paid:           false,
         payment_method: 'zelle',
         notes:          'Zelle payment submitted — pending admin confirmation' + (duesStatus.isLate ? ' (includes $' + duesStatus.lateFee + ' late fee)' : '') + (confirmation ? '. Memo: ' + confirmation : ''),
