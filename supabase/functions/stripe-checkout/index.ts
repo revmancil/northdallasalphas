@@ -204,7 +204,7 @@ serve(async (req) => {
 
     const { data: member, error: memErr } = await admin
       .from("members")
-      .select("id,first_name,last_name")
+      .select("id,first_name,last_name,initiation_date")
       .eq("email", userEmail)
       .maybeSingle();
 
@@ -221,6 +221,16 @@ serve(async (req) => {
         .maybeSingle();
       const j = payRow?.content_json as { dues_amount_cents?: number } | null;
       duesCents = Math.max(0, parseInt(String(j?.dues_amount_cents ?? 15000), 10) || 15000);
+    }
+
+    // Senior discount: 50+ years in fraternity pays $200 instead of standard rate
+    if (member.initiation_date) {
+      const initiated = new Date(String(member.initiation_date));
+      const today = new Date();
+      let yearsIn = today.getFullYear() - initiated.getFullYear();
+      const annivThisYear = new Date(today.getFullYear(), initiated.getMonth(), initiated.getDate());
+      if (today < annivThisYear) yearsIn--;
+      if (yearsIn >= 50) duesCents = 20000;
     }
 
     if (duesCents <= 0) {
