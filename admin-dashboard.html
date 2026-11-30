@@ -2043,6 +2043,20 @@
           </div>
         </div>
       </div>
+
+      <!-- Move Photo Modal -->
+      <div id="galMoveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9100;align-items:center;justify-content:center;">
+        <div style="background:var(--dark2);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:28px;width:360px;max-width:90vw;">
+          <div style="font-size:1rem;font-weight:800;color:var(--white);margin-bottom:6px;">Move Photo</div>
+          <div style="font-size:0.82rem;color:var(--gray-400);margin-bottom:16px;">Select the album to move this photo to.</div>
+          <label style="font-size:0.75rem;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:6px;">Destination Album</label>
+          <select id="galMoveAlbumSelect" style="width:100%;padding:9px 12px;border:1px solid rgba(255,255,255,0.15);border-radius:6px;background:var(--dark3);color:var(--white);font-size:0.88rem;margin-bottom:18px;"></select>
+          <div style="display:flex;gap:8px;">
+            <button class="btn-save" onclick="galConfirmMove()"><i class="fas fa-exchange-alt"></i> Move</button>
+            <button onclick="galCloseMoveModal()" style="background:transparent;border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);border-radius:6px;padding:8px 14px;font-size:0.82rem;cursor:pointer;">Cancel</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════
@@ -12261,6 +12275,7 @@ function galRenderDetailPhotos(rows) {
       '<div style="position:absolute;inset:0;background:rgba(0,0,0,0);transition:background 0.15s;" onmouseover="this.style.background=\'rgba(0,0,0,0.5)\'" onmouseout="this.style.background=\'rgba(0,0,0,0)\'">' +
         '<div style="position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity 0.15s;" onmouseover="this.style.opacity=1" class="galPhotoActions">' +
           '<button onclick="galSetCover(\'' + escHtml(row.photo_url) + '\')" title="Set as album cover" style="background:rgba(201,168,76,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;font-weight:700;color:#000;"><i class="fas fa-image"></i></button>' +
+          '<button onclick="galOpenMoveModal(\'' + escHtml(row.id) + '\')" title="Move to another album" style="background:rgba(50,120,220,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-exchange-alt"></i></button>' +
           '<button onclick="galDeletePhoto(\'' + escHtml(row.id) + '\',\'' + escHtml(row.storage_path) + '\')" title="Delete" style="background:rgba(231,76,60,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-trash"></i></button>' +
         '</div>' +
       '</div>' +
@@ -12401,6 +12416,33 @@ function galOpenApproveModal(subId, photoUrl) {
   modal.style.display = 'flex';
 }
 function galCloseApproveModal() { document.getElementById('galApproveModal').style.display = 'none'; _galApproveSubId = null; }
+
+var _galMoveSubId = null;
+function galOpenMoveModal(submissionId) {
+  _galMoveSubId = submissionId;
+  var select = document.getElementById('galMoveAlbumSelect');
+  select.innerHTML = _galAlbums
+    .filter(function(a) { return a.id !== _galActiveAlbumId; })
+    .map(function(a) { return '<option value="' + escHtml(a.id) + '">' + escHtml(a.name) + '</option>'; })
+    .join('');
+  if (!select.options.length) { showToast('No other albums to move to.', 'error'); return; }
+  document.getElementById('galMoveModal').style.display = 'flex';
+}
+function galCloseMoveModal() { document.getElementById('galMoveModal').style.display = 'none'; _galMoveSubId = null; }
+async function galConfirmMove() {
+  var select = document.getElementById('galMoveAlbumSelect');
+  var destId = select.value;
+  if (!destId || !_galMoveSubId) return;
+  var token = getAdminToken();
+  if (!token) { showToast('Session expired.', 'error'); return; }
+  try {
+    await sbPatch('photo_submissions', 'id=eq.' + encodeURIComponent(_galMoveSubId), { album_id: destId }, token);
+    var destAlbum = _galAlbums.find(function(a) { return a.id === destId; });
+    showToast('Photo moved to "' + (destAlbum ? destAlbum.name : 'album') + '".');
+    galCloseMoveModal();
+    await galOpenAlbum(_galActiveAlbumId);
+  } catch(e) { showToast('Could not move photo.', 'error'); }
+}
 
 async function galConfirmApprove() {
   var albumId = document.getElementById('galApproveAlbumSelect').value;
