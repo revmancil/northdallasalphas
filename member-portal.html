@@ -1431,6 +1431,21 @@ let allEvents      = [];
 let allMembers     = [];
 var _duesWindowConfig = null; // loaded from site_content payments
 
+// Returns base dues in cents, accounting for 50-year senior discount ($200 instead of $300)
+function getMemberBaseDuesCents() {
+  var configCents = (_duesWindowConfig && _duesWindowConfig.dues_amount_cents) ? _duesWindowConfig.dues_amount_cents : 30000;
+  if (currentMember && currentMember.initiation_date) {
+    var initiated = new Date(currentMember.initiation_date);
+    var today = new Date();
+    var years = today.getFullYear() - initiated.getFullYear();
+    // Adjust if anniversary hasn't occurred yet this year
+    var annivThisYear = new Date(today.getFullYear(), initiated.getMonth(), initiated.getDate());
+    if (today < annivThisYear) years--;
+    if (years >= 50) return 20000; // $200 senior discount
+  }
+  return configCents;
+}
+
 function getSession() {
   try {
     const s = JSON.parse(localStorage.getItem(MEMBER_SESSION_KEY) || 'null');
@@ -2221,7 +2236,7 @@ async function submitZelleNotification() {
   var email = currentMember.email || _userEmail || '';
   var fiscalYear = String(new Date().getFullYear() + 1); // membership year = year dues expire
   var duesStatus = getDuesStatus();
-  var duesCents = (_duesWindowConfig && _duesWindowConfig.dues_amount_cents) ? _duesWindowConfig.dues_amount_cents : 30000;
+  var duesCents = getMemberBaseDuesCents();
   var lateFeeAdditional = duesStatus.isLate ? Math.round(duesStatus.lateFee * 100) : 0;
   var totalAmountCents = duesCents + lateFeeAdditional;
   btn.disabled = true;
@@ -3575,7 +3590,7 @@ function renderDuesLateFeeNotice() {
   }
 
   // Update Zelle section with required amount
-  var duesCents = (_duesWindowConfig && _duesWindowConfig.dues_amount_cents) ? _duesWindowConfig.dues_amount_cents : 30000;
+  var duesCents = getMemberBaseDuesCents();
   var totalDollars = (duesCents / 100) + (status.isLate ? status.lateFee : 0);
   var zelleAmountLine = document.getElementById('zelleAmountLine');
   var zelleAmountNotice = document.getElementById('zelleAmountNotice');
@@ -3588,8 +3603,9 @@ function renderDuesLateFeeNotice() {
       zelleAmountNotice.style.background = 'rgba(245,158,11,0.1)';
       zelleAmountNotice.style.border = '1px solid rgba(245,158,11,0.35)';
       zelleAmountNotice.style.color = '#f59e0b';
+      var seniorNote = (duesCents === 20000) ? ' (50-year senior rate)' : '';
       zelleAmountNotice.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i>' +
-        '<strong>Late fee applies.</strong> You must send <strong>$' + totalDollars.toFixed(2) + '</strong> ($' + (duesCents/100).toFixed(2) + ' dues + $' + status.lateFee.toFixed(2) + ' late fee). Payments without the late fee cannot be confirmed.';
+        '<strong>Late fee applies.</strong> You must send <strong>$' + totalDollars.toFixed(2) + '</strong> ($' + (duesCents/100).toFixed(2) + ' dues' + seniorNote + ' + $' + status.lateFee.toFixed(2) + ' late fee). Payments without the late fee cannot be confirmed.';
     } else {
       zelleAmountNotice.style.display = 'none';
     }

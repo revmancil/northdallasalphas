@@ -14842,7 +14842,7 @@ async function loadPendingZelle() {
     var memberIds = rows.map(function(r){ return r.member_id; }).filter(Boolean);
     var membersMap = {};
     if (memberIds.length) {
-      var mrows = await sbGet('members', 'id=in.(' + memberIds.map(encodeURIComponent).join(',') + ')&select=id,first_name,last_name,email', token);
+      var mrows = await sbGet('members', 'id=in.(' + memberIds.map(encodeURIComponent).join(',') + ')&select=id,first_name,last_name,email,initiation_date', token);
       (mrows||[]).forEach(function(m){ membersMap[m.id] = m; });
     }
     list.innerHTML = rows.map(function(r) {
@@ -14855,7 +14855,14 @@ async function loadPendingZelle() {
       var amtStr = amtCents ? '$' + (amtCents / 100).toFixed(2) : '(amount not recorded)';
       var todayStr2 = new Date().toISOString().slice(0, 10);
       var isLatePeriod = todayStr2 > todayStr2.slice(0, 4) + '-11-15';
-      var requiredCents2 = isLatePeriod ? 31000 : 30000;
+      var mBaseCents2 = 30000;
+      if (m.initiation_date) {
+        var iDate2 = new Date(m.initiation_date); var nDate2 = new Date();
+        var yrs2 = nDate2.getFullYear() - iDate2.getFullYear();
+        if (nDate2 < new Date(nDate2.getFullYear(), iDate2.getMonth(), iDate2.getDate())) yrs2--;
+        if (yrs2 >= 50) mBaseCents2 = 20000;
+      }
+      var requiredCents2 = isLatePeriod ? mBaseCents2 + 1000 : mBaseCents2;
       var lateFeeWarning = (isLatePeriod && amtCents > 0 && amtCents < requiredCents2)
         ? '<div style="font-size:0.78rem;font-weight:700;color:#e74c3c;margin-top:6px;"><i class="fas fa-exclamation-triangle"></i> Late fee required — submitted $' + (amtCents/100).toFixed(2) + ', need $' + (requiredCents2/100).toFixed(2) + '</div>' : '';
       return '<div style="display:flex;align-items:flex-start;gap:16px;padding:16px 20px;border-bottom:1px solid var(--gray-100);background:#fff;flex-wrap:wrap;">' +
@@ -14889,7 +14896,7 @@ async function confirmZellePayment(duesId, memberId, fiscalYear) {
     // Look up member info first so we can check by name
     var memberInfoPre = {};
     if (memberId) {
-      var mrowsPre = await sbGet('members', 'id=eq.' + encodeURIComponent(memberId) + '&select=first_name,last_name,email', token);
+      var mrowsPre = await sbGet('members', 'id=eq.' + encodeURIComponent(memberId) + '&select=first_name,last_name,email,initiation_date', token);
       memberInfoPre = (mrowsPre && mrowsPre[0]) || {};
     }
     var checkName = [memberInfoPre.first_name, memberInfoPre.last_name].filter(Boolean).join(' ');
@@ -14906,12 +14913,21 @@ async function confirmZellePayment(duesId, memberId, fiscalYear) {
     var duesRows = await sbGet('dues', 'id=eq.' + encodeURIComponent(duesId) + '&select=*', token);
     var duesRow = duesRows && duesRows[0];
 
-    // Late fee enforcement: if past Nov 15, treat missing amount as base dues ($300) and require $310
+    // Late fee enforcement: if past Nov 15, treat missing amount as base dues and require base + $10
     var todayStr = new Date().toISOString().slice(0, 10);
     var lateDate = todayStr.slice(0, 4) + '-11-15';
     var isLate = todayStr > lateDate;
+    // Senior discount: 50+ years in fraternity pays $200 base instead of $300
+    var memberDuesCents = 30000;
+    if (memberInfoPre.initiation_date) {
+      var initDate = new Date(memberInfoPre.initiation_date);
+      var nowDate = new Date();
+      var yearsIn = nowDate.getFullYear() - initDate.getFullYear();
+      if (nowDate < new Date(nowDate.getFullYear(), initDate.getMonth(), initDate.getDate())) yearsIn--;
+      if (yearsIn >= 50) memberDuesCents = 20000;
+    }
     if (isLate) {
-      var duesCents = 30000;
+      var duesCents = memberDuesCents;
       var lateFeeCents = 1000;
       var requiredCents = duesCents + lateFeeCents;
       var submittedCents = (duesRow && duesRow.amount_cents) ? duesRow.amount_cents
@@ -14938,7 +14954,7 @@ async function confirmZellePayment(duesId, memberId, fiscalYear) {
       memberInfo = (mrows && mrows[0]) || {};
     }
     var fullName = [memberInfo.first_name, memberInfo.last_name].filter(Boolean).join(' ') || (duesRow && duesRow.member_name) || 'Unknown';
-    var amountCents = (duesRow && duesRow.amount_cents) || 30000;
+    var amountCents = (duesRow && duesRow.amount_cents) || (duesRow && duesRow.amount ? Math.round(duesRow.amount * 100) : memberDuesCents);
     var fy = fiscalYear || String(new Date().getFullYear());
 
     // 4. Write ONLY to dues_payments — this is the single source of truth for Zelle.
