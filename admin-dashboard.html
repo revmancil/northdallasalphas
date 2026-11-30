@@ -12272,21 +12272,14 @@ function galRenderDetailPhotos(rows) {
   container.innerHTML = rows.map(function(row) {
     return '<div style="position:relative;border-radius:8px;overflow:hidden;background:var(--dark3);">' +
       '<img src="' + escHtml(row.photo_url) + '" style="width:100%;aspect-ratio:1;object-fit:cover;display:block;" />' +
-      '<div style="position:absolute;inset:0;background:rgba(0,0,0,0);transition:background 0.15s;" onmouseover="this.style.background=\'rgba(0,0,0,0.5)\'" onmouseout="this.style.background=\'rgba(0,0,0,0)\'">' +
-        '<div style="position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity 0.15s;" onmouseover="this.style.opacity=1" class="galPhotoActions">' +
-          '<button onclick="galSetCover(\'' + escHtml(row.photo_url) + '\')" title="Set as album cover" style="background:rgba(201,168,76,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;font-weight:700;color:#000;"><i class="fas fa-image"></i></button>' +
-          '<button onclick="galOpenMoveModal(\'' + escHtml(row.id) + '\')" title="Move to another album" style="background:rgba(50,120,220,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-exchange-alt"></i></button>' +
-          '<button onclick="galDeletePhoto(\'' + escHtml(row.id) + '\',\'' + escHtml(row.storage_path) + '\')" title="Delete" style="background:rgba(231,76,60,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-trash"></i></button>' +
-        '</div>' +
+      '<div style="position:absolute;top:6px;right:6px;display:flex;gap:4px;">' +
+        '<button onclick="galSetCover(\'' + escHtml(row.photo_url) + '\')" title="Set as album cover" style="background:rgba(201,168,76,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;font-weight:700;color:#000;"><i class="fas fa-image"></i></button>' +
+        '<button onclick="galOpenMoveModal(\'' + escHtml(row.id) + '\')" title="Move to another album" style="background:rgba(50,120,220,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-exchange-alt"></i></button>' +
+        '<button onclick="galDeletePhoto(\'' + escHtml(row.id) + '\',\'' + escHtml(row.storage_path) + '\')" title="Delete" style="background:rgba(231,76,60,0.9);border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:0.7rem;color:#fff;"><i class="fas fa-trash"></i></button>' +
       '</div>' +
       (row.caption ? '<div style="padding:5px 8px;font-size:0.7rem;color:rgba(255,255,255,0.5);background:var(--dark2);">' + escHtml(row.caption) + '</div>' : '') +
     '</div>';
   }).join('');
-  // Show action buttons on hover via CSS trick
-  container.querySelectorAll('.galPhotoActions').forEach(function(el) {
-    el.parentElement.parentElement.addEventListener('mouseenter', function() { el.style.opacity = '1'; });
-    el.parentElement.parentElement.addEventListener('mouseleave', function() { el.style.opacity = '0'; });
-  });
 }
 
 function galBackToAlbums() {
