@@ -2227,10 +2227,10 @@ async function submitZelleNotification() {
   btn.disabled = true;
   msg.style.display = 'none';
   try {
-    // Record pending Zelle payment in dues table
-    await fetch(SUPABASE_URL + '/rest/v1/dues', {
+    // Record pending Zelle payment in dues table (upsert — update if already exists for this member+year)
+    await fetch(SUPABASE_URL + '/rest/v1/dues?on_conflict=member_id,year', {
       method: 'POST',
-      headers: Object.assign({}, sbHeaders(currentSession.access_token), { 'Prefer': 'return=minimal,resolution=ignore-duplicates', 'on_conflict': 'member_id,year' }),
+      headers: Object.assign({}, sbHeaders(currentSession.access_token), { 'Prefer': 'return=minimal,resolution=merge-duplicates' }),
       body: JSON.stringify({
         member_id:      currentMember.id,
         year:           fiscalYear,
