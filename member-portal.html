@@ -2228,7 +2228,7 @@ async function submitZelleNotification() {
   msg.style.display = 'none';
   try {
     // Record pending Zelle payment in dues table (upsert — update if already exists for this member+year)
-    await fetch(SUPABASE_URL + '/rest/v1/dues?on_conflict=member_id,year', {
+    var duesRes = await fetch(SUPABASE_URL + '/rest/v1/dues?on_conflict=member_id,year', {
       method: 'POST',
       headers: Object.assign({}, sbHeaders(currentSession.access_token), { 'Prefer': 'return=minimal,resolution=merge-duplicates' }),
       body: JSON.stringify({
@@ -2241,6 +2241,10 @@ async function submitZelleNotification() {
         notes:          'Zelle payment submitted — pending admin confirmation' + (duesStatus.isLate ? ' (includes $' + duesStatus.lateFee + ' late fee)' : '') + (confirmation ? '. Memo: ' + confirmation : ''),
       })
     });
+    if (!duesRes.ok) {
+      var errBody = await duesRes.text().catch(function(){ return ''; });
+      throw new Error('DB error ' + duesRes.status + ': ' + errBody);
+    }
     // Notify admins
     await fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
       method: 'POST',
@@ -2252,7 +2256,7 @@ async function submitZelleNotification() {
     msg.style.display = 'block';
     btn.textContent = 'Notification sent';
   } catch(e) {
-    msg.textContent = 'Could not send notification. Please contact the Financial Secretary directly.';
+    msg.textContent = 'Could not send notification. Please contact the Financial Secretary directly. (Error: ' + (e && e.message ? e.message : String(e)) + ')';
     msg.style.color = 'var(--red)';
     msg.style.display = 'block';
     btn.disabled = false;
