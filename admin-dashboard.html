@@ -8742,8 +8742,10 @@ function removeEvent(i) {
 }
 
 function datetimeToIsoDate(dtStr) {
-  // Parse MM/DD/YYYY or M/D/YYYY (with optional time) → "YYYY-MM-DD"
   const s = String(dtStr || '').trim().split(' ')[0];
+  // Already ISO: YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // MM/DD/YYYY or M/D/YYYY
   const segs = s.split('/');
   if (segs.length === 3 && /^\d{4}$/.test(segs[2])) {
     return segs[2] + '-' + segs[0].padStart(2, '0') + '-' + segs[1].padStart(2, '0');
@@ -8772,7 +8774,8 @@ function buildEventsPayload(includeRegistrationFields, includeSponsorFields) {
       flyer: ev.flyer || '',
       description: ev.description || '',
       reg_url: ev.registrationUrl || '',
-      sort_order: idx + 1
+      sort_order: idx + 1,
+      attire: ev.attire || ''
     };
     if (includeRegistrationFields) {
       const freeUrl = String(ev.freeRegistrationUrl || '').trim();
@@ -8789,7 +8792,6 @@ function buildEventsPayload(includeRegistrationFields, includeSponsorFields) {
       row.members_only = !!ev.membersOnly;
       row.rsvp_enabled = !!ev.rsvpEnabled;
     }
-    if (ev.attire) row.attire = ev.attire;
     if (includeSponsorFields) {
       row.sponsor_enabled = !!ev.sponsorEnabled;
       row.sponsor_url = String(ev.sponsorUrl || '').trim();
