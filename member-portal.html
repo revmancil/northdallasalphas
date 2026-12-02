@@ -3646,7 +3646,10 @@ async function uploadAnnFlyer(file) {
     headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + currentSession.access_token, 'Content-Type': file.type, 'x-upsert': 'true' },
     body: file
   });
-  if (!res.ok) throw new Error('Flyer upload failed');
+  if (!res.ok) {
+    var errText = await res.text().catch(function(){ return ''; });
+    throw new Error('Flyer upload failed (' + res.status + '): ' + errText);
+  }
   return SUPABASE_URL + '/storage/v1/object/public/chapter-media/' + path;
 }
 
