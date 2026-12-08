@@ -5699,7 +5699,7 @@ async function loadMeetingRequests() {
   if (!el) return;
   const token = getAdminToken();
   try {
-    const requests = await sbGet('meetings', 'archived=eq.false&status=eq.requested&order=created_at.desc', token);
+    const requests = await sbGet('meetings', 'or=(archived.eq.false,archived.is.null)&status=eq.requested&order=created_at.desc', token);
     const badge = document.getElementById('mtgReqBadge');
     if (!requests || !requests.length) {
       el.innerHTML = '<div class="hint-text">No pending meeting requests.</div>';
@@ -5772,7 +5772,7 @@ async function loadMeetingsPanel() {
   const token = getAdminToken();
   el.innerHTML = '<div class="hint-text">Loading…</div>';
   try {
-    const meetings = await sbGet('meetings', 'archived=eq.false&or=(status.eq.scheduled,status.is.null)&order=meeting_date.desc', token);
+    const meetings = await sbGet('meetings', 'or=(archived.eq.false,archived.is.null)&or=(status.eq.scheduled,status.is.null)&order=meeting_date.desc', token);
     if (!meetings || !meetings.length) {
       el.innerHTML = '<div class="hint-text">No meetings scheduled yet.</div>';
       return;
