@@ -354,6 +354,7 @@ backdrop-filter:blur(4px);}
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-icon"><i class="fas fa-calendar-check"></i></div><div class="stat-info"><div class="stat-value" id="statEventsCount">--</div><div class="stat-label">Upcoming Events</div></div></div>
         <div class="stat-card"><div class="stat-icon green"><i class="fas fa-check-circle"></i></div><div class="stat-info"><div class="stat-value" id="statDuesPaid">--</div><div class="stat-label">Dues Status</div></div></div>
+        <div class="stat-card" id="statDuesOwedCard" style="display:none;cursor:pointer;" onclick="showPanel('dues')"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-dollar-sign"></i></div><div class="stat-info"><div class="stat-value" id="statDuesOwed">--</div><div class="stat-label">Dues Owed</div></div></div>
         <div class="stat-card"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-person"></i></div><div class="stat-info"><div class="stat-value" id="statImdpStatus">--</div><div class="stat-label">IMDP Status</div><div id="statImdpExp" style="font-size:0.68rem;color:var(--gray-400);margin-top:1px;"></div></div></div>
         <div class="stat-card"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-shield-halved"></i></div><div class="stat-info"><div class="stat-value" id="statRiskStatus">--</div><div class="stat-label">Risk Mgmt Status</div><div id="statRiskExp" style="font-size:0.68rem;color:var(--gray-400);margin-top:1px;"></div></div></div>
       </div>
@@ -572,6 +573,15 @@ backdrop-filter:blur(4px);}
     </div>
     <!-- DUES -->
     <div class="panel" id="panel-dues">
+      <!-- Amount Due summary card -->
+      <div id="duesAmountCard" style="margin-bottom:20px;padding:20px 24px;background:linear-gradient(135deg,rgba(201,168,76,0.12) 0%,rgba(201,168,76,0.04) 100%);border:1px solid rgba(201,168,76,0.3);border-radius:12px;display:none;">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gray-500);margin-bottom:10px;"><i class="fas fa-receipt" style="margin-right:6px;color:var(--gold);"></i>Amount Due — Fiscal Year <span id="duesAmountYear"></span></div>
+        <div id="duesAmountBreakdown" style="margin-bottom:12px;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid rgba(201,168,76,0.2);">
+          <span style="font-size:0.85rem;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:0.06em;">Total</span>
+          <span id="duesAmountTotal" style="font-size:1.9rem;font-weight:800;color:var(--gold);letter-spacing:-0.01em;"></span>
+        </div>
+      </div>
       <div class="section-card" style="margin-bottom:20px;">
         <div class="section-card-header"><h3><i class="fas fa-info-circle"></i> Dues Information</h3></div>
         <div class="section-card-body">
@@ -3501,6 +3511,7 @@ async function init() {
   await loadAnnouncements();
   loadDashboardCelebrations();
   loadDashboardMeetingNotice();
+  loadDuesWindowConfig().then(function() { renderDuesLateFeeNotice(); });
   (function duesReturnFlash() {
     var q = new URLSearchParams(window.location.search);
     if (q.get('dues') === 'success') {
@@ -3589,9 +3600,43 @@ function renderDuesLateFeeNotice() {
     if (duesBtn) duesBtn.disabled = false;
   }
 
-  // Update Zelle section with required amount
+  // Update amount-due summary card
   var duesCents = getMemberBaseDuesCents();
   var totalDollars = (duesCents / 100) + (status.isLate ? status.lateFee : 0);
+  var amountCard = document.getElementById('duesAmountCard');
+  var amountYear = document.getElementById('duesAmountYear');
+  var amountBreakdown = document.getElementById('duesAmountBreakdown');
+  var amountTotal = document.getElementById('duesAmountTotal');
+  if (amountCard && status.inWindow) {
+    amountCard.style.display = '';
+    var fiscalYear = new Date().getFullYear();
+    if (amountYear) amountYear.textContent = fiscalYear;
+    var seniorNote = (duesCents === 20000) ? ' <span style="font-size:0.72rem;color:var(--gray-500);">(50-year senior rate)</span>' : '';
+    var rows = '<div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px;">' +
+      '<span style="color:var(--gray-400);">Chapter Dues' + seniorNote + '</span>' +
+      '<span style="color:var(--white);font-weight:600;">$' + (duesCents/100).toFixed(2) + '</span></div>';
+    if (status.isLate) {
+      rows += '<div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px;">' +
+        '<span style="color:#f59e0b;"><i class="fas fa-exclamation-triangle" style="font-size:0.75rem;margin-right:4px;"></i>Late Fee (after Nov 15)</span>' +
+        '<span style="color:#f59e0b;font-weight:600;">+$' + status.lateFee.toFixed(2) + '</span></div>';
+    }
+    if (amountBreakdown) amountBreakdown.innerHTML = rows;
+    if (amountTotal) amountTotal.textContent = '$' + totalDollars.toFixed(2);
+  } else if (amountCard) {
+    amountCard.style.display = 'none';
+  }
+
+  // Also update dashboard dues stat card
+  var statDuesOwed = document.getElementById('statDuesOwed');
+  var statDuesOwedCard = document.getElementById('statDuesOwedCard');
+  if (status.inWindow) {
+    if (statDuesOwed) statDuesOwed.textContent = '$' + totalDollars.toFixed(2);
+    if (statDuesOwedCard) statDuesOwedCard.style.display = '';
+  } else {
+    if (statDuesOwedCard) statDuesOwedCard.style.display = 'none';
+  }
+
+  // Update Zelle section with required amount
   var zelleAmountLine = document.getElementById('zelleAmountLine');
   var zelleAmountNotice = document.getElementById('zelleAmountNotice');
   if (zelleAmountLine) {
