@@ -13032,9 +13032,11 @@ async function loadAdminDocuments() {
   if (!listEl) return;
   try {
     const docs = await sbGet('documents', 'order=created_at.desc', token);
-    const pending  = (docs || []).filter(function(d) { return (d.status || 'approved') === 'pending' && !d.archived; });
-    const approved = (docs || []).filter(function(d) { return (d.status || 'approved') !== 'pending' && !d.archived; });
-    const archived = (docs || []).filter(function(d) { return !!d.archived; });
+    // Exclude committee reports linked to a meeting — those are managed under Meetings
+    const standaloneDocs = (docs || []).filter(function(d) { return !d.meeting_id; });
+    const pending  = standaloneDocs.filter(function(d) { return (d.status || 'approved') === 'pending' && !d.archived; });
+    const approved = standaloneDocs.filter(function(d) { return (d.status || 'approved') !== 'pending' && !d.archived; });
+    const archived = standaloneDocs.filter(function(d) { return !!d.archived; });
 
     // Pending section
     if (pendEl) {
