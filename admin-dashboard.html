@@ -12993,8 +12993,10 @@ function renderDocRow(doc, opts) {
     '<div style="display:flex;gap:6px;flex-shrink:0;">' +
     (doc.file_url ? '<a href="' + escHtml(doc.file_url) + '" target="_blank" rel="noopener" class="btn-sm view" title="View / Download"><i class="fas fa-eye"></i> View</a>' : '') +
     (doc.file_url ? '<button class="btn-sm" onclick="copyDocLink(\'' + escHtml(doc.file_url) + '\')" title="Copy link for slides" style="background:rgba(201,168,76,0.1);color:var(--gold);border-color:rgba(201,168,76,0.3);"><i class="fas fa-link"></i> Copy Link</button>' : '') +
-    (opts.approve ? '<button class="btn-sm success" onclick="approveDocument(\'' + escHtml(String(doc.id)) + '\')"><i class="fas fa-check"></i> Approve</button>' : '') +
+    (opts.approve && isCommittee ? '<button class="btn-sm success" onclick="approveCommitteeReport(\'' + escHtml(String(doc.id)) + '\')"><i class="fas fa-check"></i> Approve & Link</button>' : '') +
+    (opts.approve && !isCommittee ? '<button class="btn-sm success" onclick="approveDocument(\'' + escHtml(String(doc.id)) + '\')"><i class="fas fa-check"></i> Approve</button>' : '') +
     (opts.approve ? '<button class="btn-sm danger" onclick="rejectDocument(\'' + escHtml(String(doc.id)) + '\',\'' + escHtml(doc.title) + '\')"><i class="fas fa-times"></i> Reject</button>' : '') +
+    (!opts.approve && isCommittee && !doc.meeting_id && !doc.archived ? '<button class="btn-sm" onclick="linkDocToMeeting(\'' + escHtml(String(doc.id)) + '\')" style="background:rgba(201,168,76,0.1);color:var(--gold);border-color:rgba(201,168,76,0.3);" title="Move to a meeting"><i class="fas fa-link"></i> Link to Meeting</button>' : '') +
     (!opts.approve && !doc.archived ? '<button class="btn-sm" onclick="archiveDocument(\'' + escHtml(String(doc.id)) + '\',\'' + escHtml(doc.title) + '\')" title="Archive" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.15);color:rgba(255,255,255,0.5);"><i class="fas fa-archive"></i> Archive</button>' : '') +
     (doc.archived ? '<button class="btn-sm success" onclick="unarchiveDocument(\'' + escHtml(String(doc.id)) + '\')" title="Restore"><i class="fas fa-undo"></i> Restore</button>' : '') +
     (!opts.approve ? '<button class="btn-sm danger" onclick="deleteDocument(\'' + escHtml(String(doc.id)) + '\',\'' + escHtml(doc.title) + '\')" title="Delete"><i class="fas fa-trash"></i></button>' : '') +
@@ -13091,6 +13093,44 @@ async function approveDocument(id) {
     loadAdminDocuments();
   } catch(err) {
     showToast('Could not approve: ' + (err.message || 'error'), 'error');
+  }
+}
+
+async function _pickMeeting() {
+  const token = getAdminToken();
+  const meetings = await sbGet('meetings', 'or=(archived.eq.false,archived.is.null)&or=(status.eq.scheduled,status.is.null)&order=meeting_date.desc&limit=20', token);
+  if (!meetings || !meetings.length) { showToast('No scheduled meetings found.', 'error'); return null; }
+  const options = meetings.map(function(m, i) { return i + ') ' + (m.title || 'Meeting') + ' — ' + (m.meeting_date || ''); }).join('\n');
+  const idx = prompt('Select a meeting number:\n\n' + options);
+  if (idx === null || idx === '') return null;
+  const m = meetings[parseInt(idx, 10)];
+  if (!m) { showToast('Invalid selection.', 'error'); return null; }
+  return m.id;
+}
+
+async function approveCommitteeReport(id) {
+  const meetingId = await _pickMeeting();
+  if (!meetingId) return;
+  const token = getAdminToken();
+  try {
+    await sbPatch('documents', 'id=eq.' + encodeURIComponent(id), { status: 'approved', meeting_id: meetingId }, token);
+    showToast('Report approved and linked to meeting.', 'success');
+    loadAdminDocuments();
+  } catch(err) {
+    showToast('Could not approve: ' + (err.message || 'error'), 'error');
+  }
+}
+
+async function linkDocToMeeting(id) {
+  const meetingId = await _pickMeeting();
+  if (!meetingId) return;
+  const token = getAdminToken();
+  try {
+    await sbPatch('documents', 'id=eq.' + encodeURIComponent(id), { meeting_id: meetingId }, token);
+    showToast('Report linked to meeting — now shows under that meeting.', 'success');
+    loadAdminDocuments();
+  } catch(err) {
+    showToast('Could not link: ' + (err.message || 'error'), 'error');
   }
 }
 
