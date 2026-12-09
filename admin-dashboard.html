@@ -13629,6 +13629,9 @@ async function loadFinanceDashboard() {
     var pendingReqs  = results[2].status==='fulfilled' ? (results[2].value||[]) : [];
     var pendingReimbs= results[3].status==='fulfilled' ? (results[3].value||[]) : [];
     var paidReimbs   = results[4].status==='fulfilled' ? (results[4].value||[]) : [];
+    console.log('[FD] finance_payments non-zelle ('+fy+'):', fpNonZelle.length, 'rows, total:', fpNonZelle.reduce(function(s,r){return s+(r.amount_cents||0);},0));
+    console.log('[FD] dues_payments zelle:', fyLegacy.length, 'rows, total:', fyLegacy.reduce(function(s,r){return s+(r.amount_cents||0);},0));
+    console.log('[FD] finance_payments methods:', fpNonZelle.map(function(r){return r.method;}));
     var duesTotal    = fpNonZelle.reduce(function(s,r){return s+(r.amount_cents||0);},0)
                      + fyLegacy.reduce(function(s,r){return s+(r.amount_cents||0);},0);
     var reqAmt       = pendingReqs.reduce(function(s,r){return s+(r.amount_cents||0);},0);
