@@ -542,6 +542,13 @@ backdrop-filter:blur(4px);}
           <p style="font-size:0.83rem;color:rgba(255,255,255,0.45);margin:0 0 16px;line-height:1.55;">Submit one or more reports at once. Each file is reviewed and approved separately by leadership.</p>
 
           <div style="margin-bottom:12px;">
+            <label style="display:block;font-size:0.72rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:6px;">Meeting <span style="color:#C9A84C;">*</span></label>
+            <select id="bulkReportMeetingId" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:7px;color:#fff;font-size:0.88rem;padding:10px 12px;outline:none;font-family:inherit;box-sizing:border-box;">
+              <option value="">Loading meetings…</option>
+            </select>
+          </div>
+
+          <div style="margin-bottom:12px;">
             <label style="display:block;font-size:0.72rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:6px;">Committee <span style="color:#C9A84C;">*</span></label>
             <input type="text" id="bulkCommitteeName" placeholder="e.g. IMDP, Scholarship, Finance, Education" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:7px;color:#fff;font-size:0.88rem;padding:10px 12px;outline:none;font-family:inherit;box-sizing:border-box;" />
           </div>
@@ -2484,6 +2491,22 @@ async function loadMeetingsPortal() {
   try {
     var allMeetings = await sbGet('meetings', 'order=meeting_date.asc', token);
     _meetingsCache = allMeetings || [];
+
+    // Populate the bulk report meeting selector
+    var meetingSel = document.getElementById('bulkReportMeetingId');
+    if (meetingSel) {
+      var selectableMeetings = (allMeetings || []).filter(function(m) { return !m.archived; });
+      if (selectableMeetings.length) {
+        meetingSel.innerHTML = '<option value="">— Select a meeting —</option>' +
+          selectableMeetings.map(function(m) {
+            var label = (m.title || 'Meeting') + (m.meeting_date ? ' — ' + m.meeting_date : '');
+            return '<option value="' + escHtml(String(m.id)) + '">' + escHtml(label) + '</option>';
+          }).join('');
+      } else {
+        meetingSel.innerHTML = '<option value="">No meetings available</option>';
+      }
+    }
+
     var myMemberId = currentMember ? currentMember.id : null;
     var isOfficer = !!(currentMember && currentMember.officer_title);
     function isInvited(m) {
@@ -2740,8 +2763,14 @@ function removeBulkFile(index) {
 
 async function submitBulkReports() {
   var committee = (document.getElementById('bulkCommitteeName').value || '').trim();
+  var meetingId = (document.getElementById('bulkReportMeetingId').value || '').trim();
   var msgEl     = document.getElementById('bulkReportMsg');
   var btn       = document.getElementById('bulkReportSubmitBtn');
+  if (!meetingId) {
+    msgEl.style.display = 'block'; msgEl.style.color = '#f87171';
+    msgEl.style.background = 'rgba(220,38,38,0.08)'; msgEl.style.border = '1px solid rgba(220,38,38,0.2)';
+    msgEl.textContent = 'Please select a meeting before submitting.'; return;
+  }
   if (!committee) {
     msgEl.style.display = 'block'; msgEl.style.color = '#f87171';
     msgEl.style.background = 'rgba(220,38,38,0.08)'; msgEl.style.border = '1px solid rgba(220,38,38,0.2)';
@@ -2783,7 +2812,7 @@ async function submitBulkReports() {
       var insRes = await fetch(SUPABASE_URL + '/rest/v1/documents', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token, 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ title: docTitle, category: 'Committee', description: committee, file_url: fileUrl, members_only: true, uploaded_by_name: memberName, status: 'pending' })
+        body: JSON.stringify({ title: docTitle, category: 'Committee', description: committee, file_url: fileUrl, members_only: true, uploaded_by_name: memberName, status: 'pending', meeting_id: meetingId })
       });
       if (!insRes.ok) { var de = await insRes.json().catch(function(){return{};}); throw new Error(de.message || 'Could not save record'); }
       done++;
