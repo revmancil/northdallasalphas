@@ -13617,19 +13617,19 @@ async function loadFinanceDashboard() {
   // Stat tiles
   try {
     var results = await Promise.allSettled([
-      sbGet('finance_payments',      'fiscal_year=eq.'+fy+'&status=eq.paid&method=eq.stripe&select=amount_cents', token),
-      sbGet('dues_payments',         'payment_status=eq.paid&created_at=gte.'+calYear+'-01-01T00:00:00Z&created_at=lt.'+(calYear+1)+'-01-01T00:00:00Z&select=amount_cents', token),
+      sbGet('finance_payments',      'fiscal_year=eq.'+fy+'&status=eq.paid&method=neq.zelle&select=amount_cents,method', token),
+      sbGet('dues_payments',         'payment_status=eq.paid&payment_method=eq.zelle&created_at=gte.'+calYear+'-01-01T00:00:00Z&created_at=lt.'+(calYear+1)+'-01-01T00:00:00Z&select=amount_cents', token),
       sbGet('finance_requisitions',  'status=eq.pending&select=id,amount_cents', token),
       sbGet('finance_reimbursements','status=eq.pending&select=id,amount_cents', token),
       sbGet('finance_reimbursements','status=eq.approved&select=amount_cents', token)
     ]);
-    // finance_payments Stripe only; dues_payments covers Zelle + all other methods paid this calendar year
-    var fpStripe     = results[0].status==='fulfilled' ? (results[0].value||[]) : [];
+    // finance_payments = Stripe + manual/other (non-Zelle); dues_payments = Zelle only (no double-count)
+    var fpNonZelle   = results[0].status==='fulfilled' ? (results[0].value||[]) : [];
     var fyLegacy     = results[1].status==='fulfilled' ? (results[1].value||[]) : [];
     var pendingReqs  = results[2].status==='fulfilled' ? (results[2].value||[]) : [];
     var pendingReimbs= results[3].status==='fulfilled' ? (results[3].value||[]) : [];
     var paidReimbs   = results[4].status==='fulfilled' ? (results[4].value||[]) : [];
-    var duesTotal    = fpStripe.reduce(function(s,r){return s+(r.amount_cents||0);},0)
+    var duesTotal    = fpNonZelle.reduce(function(s,r){return s+(r.amount_cents||0);},0)
                      + fyLegacy.reduce(function(s,r){return s+(r.amount_cents||0);},0);
     var reqAmt       = pendingReqs.reduce(function(s,r){return s+(r.amount_cents||0);},0);
     var reimbAmt     = pendingReimbs.reduce(function(s,r){return s+(r.amount_cents||0);},0);
