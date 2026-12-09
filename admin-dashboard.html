@@ -13617,21 +13617,21 @@ async function loadFinanceDashboard() {
   // Stat tiles
   try {
     var results = await Promise.allSettled([
-      sbGet('finance_payments',      'fiscal_year=eq.'+fy+'&status=eq.paid&method=eq.stripe&select=amount_cents,method', token),
-      sbGet('dues_payments',         'payment_status=eq.paid&select=amount_cents,created_at,payment_method', token),
+      sbGet('finance_payments',      'fiscal_year=eq.'+fy+'&status=eq.paid&method=neq.zelle&select=amount_cents,method', token),
+      sbGet('dues_payments',         'payment_status=eq.paid&payment_method=eq.zelle&select=amount_cents,created_at', token),
       sbGet('finance_requisitions',  'status=eq.pending&select=id,amount_cents', token),
       sbGet('finance_reimbursements','status=eq.pending&select=id,amount_cents', token),
       sbGet('finance_reimbursements','status=eq.approved&select=amount_cents', token)
     ]);
-    // finance_payments filtered to method=stripe only (Zelle/manual live in dues_payments)
-    var fpStripe     = results[0].status==='fulfilled' ? (results[0].value||[]) : [];
-    // dues_payments = Zelle + manual; filter by actual payment year (calYear)
+    // finance_payments = Stripe + manual (non-Zelle); Zelle lives only in dues_payments
+    var fpNonZelle   = results[0].status==='fulfilled' ? (results[0].value||[]) : [];
+    // dues_payments filtered to Zelle only to avoid double-counting manual entries
     var legacyPay    = results[1].status==='fulfilled' ? (results[1].value||[]) : [];
     var fyLegacy     = legacyPay.filter(function(p){ var y = p.created_at ? new Date(p.created_at).getFullYear() : 0; return y === calYear; });
     var pendingReqs  = results[2].status==='fulfilled' ? (results[2].value||[]) : [];
     var pendingReimbs= results[3].status==='fulfilled' ? (results[3].value||[]) : [];
     var paidReimbs   = results[4].status==='fulfilled' ? (results[4].value||[]) : [];
-    var duesTotal    = fpStripe.reduce(function(s,r){return s+(r.amount_cents||0);},0)
+    var duesTotal    = fpNonZelle.reduce(function(s,r){return s+(r.amount_cents||0);},0)
                      + fyLegacy.reduce(function(s,r){return s+(r.amount_cents||0);},0);
     var reqAmt       = pendingReqs.reduce(function(s,r){return s+(r.amount_cents||0);},0);
     var reimbAmt     = pendingReimbs.reduce(function(s,r){return s+(r.amount_cents||0);},0);
