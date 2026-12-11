@@ -2315,8 +2315,13 @@ async function renderDuesPanel() {
   var duesBtn = document.getElementById('duesStripeBtn');
   if (duesBtn) duesBtn.disabled = getDuesStatus().isLocked;
   if (!currentMember) { c.innerHTML = '<div class="empty-state"><i class="fas fa-dollar-sign"></i><p>Sign in to view your dues.</p></div>'; return; }
+  var memberName = ((currentMember.first_name || '') + ' ' + (currentMember.last_name || '')).trim();
   sbGet('finance_payments', 'member_id=eq.' + currentMember.id + '&status=eq.paid&order=created_at.desc&select=fiscal_year,amount_cents,method,created_at', currentSession.access_token)
-    .then(function(dues) {
+    .then(async function(dues) {
+      if (!dues || !dues.length) {
+        // Fallback: query by member name for payments before member_id was linked
+        dues = await sbGet('finance_payments', 'member_name=ilike.*' + encodeURIComponent(memberName) + '*&status=eq.paid&order=created_at.desc&select=fiscal_year,amount_cents,method,created_at', currentSession.access_token).catch(function(){ return []; });
+      }
       if (!dues || !dues.length) {
         c.innerHTML = '<div class="empty-state"><i class="fas fa-dollar-sign"></i><p>No dues records found for your account.</p></div>';
         return;
@@ -3429,7 +3434,11 @@ async function init() {
       var nowYear = new Date();
       var fiscalYearNow = String((nowYear.getMonth() + 1 >= 9) ? nowYear.getFullYear() + 1 : nowYear.getFullYear());
       var prevYear = String(parseInt(fiscalYearNow) - 1);
-      var fpRows = await sbGet('finance_payments', 'member_id=eq.' + currentMember.id + '&fiscal_year=in.(' + fiscalYearNow + ',' + prevYear + ')&status=eq.paid&select=fiscal_year', currentSession.access_token).catch(function(){ return []; });
+      var fpRows = await sbGet('finance_payments', 'member_id=eq.' + currentMember.id + '&fiscal_year=in.(' + fiscalYearNow + ',' + prevYear + ')&status=eq.paid&select=fiscal_year,amount_cents', currentSession.access_token).catch(function(){ return []; });
+      // Also check by email for payments made before member_id was linked
+      if ((!fpRows || !fpRows.length) && currentMember.email) {
+        fpRows = await sbGet('finance_payments', 'member_name=ilike.*' + encodeURIComponent(((currentMember.first_name||'') + ' ' + (currentMember.last_name||'')).trim()) + '*&fiscal_year=in.(' + fiscalYearNow + ',' + prevYear + ')&status=eq.paid&select=fiscal_year,amount_cents', currentSession.access_token).catch(function(){ return []; });
+      }
       if (fpRows && fpRows.length) {
         currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
         currentMember.dues_current = true;
@@ -3659,7 +3668,7 @@ function renderDuesLateFeeNotice() {
   var amountTotal = document.getElementById('duesAmountTotal');
   if (amountCard && status.inWindow && !alreadyPaid) {
     amountCard.style.display = '';
-    var fiscalYear = new Date().getFullYear();
+    var _now = new Date(); var fiscalYear = (_now.getMonth() + 1 >= 9) ? _now.getFullYear() + 1 : _now.getFullYear();
     if (amountYear) amountYear.textContent = fiscalYear;
     var seniorNote = (duesCents === 20000) ? ' <span style="font-size:0.72rem;color:var(--gray-500);">(50-year senior rate)</span>' : '';
     var rows = '<div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px;">' +
