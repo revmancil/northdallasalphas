@@ -2314,7 +2314,7 @@ async function renderDuesPanel() {
   var duesBtn = document.getElementById('duesStripeBtn');
   if (duesBtn) duesBtn.disabled = getDuesStatus().isLocked;
   if (!currentMember) { c.innerHTML = '<div class="empty-state"><i class="fas fa-dollar-sign"></i><p>Sign in to view your dues.</p></div>'; return; }
-  sbGet('dues', 'member_id=eq.' + currentMember.id + '&order=year.desc&select=*', currentSession.access_token)
+  sbGet('finance_payments', 'member_id=eq.' + currentMember.id + '&status=eq.paid&order=created_at.desc&select=fiscal_year,amount_cents,method,created_at', currentSession.access_token)
     .then(function(dues) {
       if (!dues || !dues.length) {
         c.innerHTML = '<div class="empty-state"><i class="fas fa-dollar-sign"></i><p>No dues records found for your account.</p></div>';
@@ -2322,13 +2322,15 @@ async function renderDuesPanel() {
       }
       c.innerHTML = dues.map(function(d) {
         var payDate = d.created_at ? new Date(d.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+        var methodLabel = d.method ? d.method.charAt(0).toUpperCase() + d.method.slice(1) : '';
         return '<div class="dues-row">' +
           '<span class="dues-year">' +
-            'FY ' + escHtml(String(d.year || '')) +
+            'FY ' + escHtml(String(d.fiscal_year || '')) +
             (payDate ? '<span style="display:block;font-size:0.72rem;font-weight:400;color:var(--gray-400);margin-top:2px;">Paid ' + escHtml(payDate) + '</span>' : '') +
+            (methodLabel ? '<span style="display:block;font-size:0.72rem;font-weight:400;color:var(--gray-400);margin-top:1px;">' + escHtml(methodLabel) + '</span>' : '') +
           '</span>' +
-          '<span class="dues-amount">' + (d.amount ? '$' + parseFloat(d.amount).toFixed(2) : '--') + '</span>' +
-          '<span class="dues-status ' + (d.paid ? 'paid' : 'unpaid') + '"><i class="fas fa-' + (d.paid ? 'check' : 'times') + '-circle"></i> ' + (d.paid ? 'Paid' : 'Unpaid') + '</span>' +
+          '<span class="dues-amount">$' + parseFloat(d.amount_cents / 100).toFixed(2) + '</span>' +
+          '<span class="dues-status paid"><i class="fas fa-check-circle"></i> Paid</span>' +
           '</div>';
       }).join('');
     })
@@ -3420,22 +3422,15 @@ async function init() {
   }
 
   // If the member record doesn't reflect paid dues (RLS may hide those fields),
-  // fall back to the dues table which members can always read for their own records.
+  // fall back to finance_payments — the single source of truth for all dues payments.
   if (currentMember && currentMember.id) {
     try {
       var nowYear = new Date();
       var fiscalYearNow = String((nowYear.getMonth() + 1 >= 9) ? nowYear.getFullYear() + 1 : nowYear.getFullYear());
-      var duesRows = await sbGet('dues', 'member_id=eq.' + currentMember.id + '&year=eq.' + fiscalYearNow + '&paid=eq.true&select=year,paid', currentSession.access_token);
-      if (duesRows && duesRows.length) {
+      var fpRows = await sbGet('finance_payments', 'member_id=eq.' + currentMember.id + '&fiscal_year=eq.' + fiscalYearNow + '&status=eq.paid&select=fiscal_year', currentSession.access_token).catch(function(){ return []; });
+      if (fpRows && fpRows.length) {
         currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
         currentMember.dues_current = true;
-      } else if (currentMember.email) {
-        // Also check dues_payments table (Zelle / admin-confirmed payments)
-        var dpRows = await sbGet('dues_payments', 'email=eq.' + encodeURIComponent(currentMember.email) + '&payment_status=eq.paid&notes=like.Chapter Dues · ' + fiscalYearNow + '*&select=payment_status', currentSession.access_token).catch(function(){ return []; });
-        if (dpRows && dpRows.length) {
-          currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
-          currentMember.dues_current = true;
-        }
       }
     } catch(e) {}
   }
