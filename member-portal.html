@@ -582,6 +582,8 @@ backdrop-filter:blur(4px);}
     </div>
     <!-- DUES -->
     <div class="panel" id="panel-dues">
+      <!-- Dues status banner on dues page -->
+      <div id="duesPageStatusBanner" style="display:none;margin-bottom:20px;padding:16px 20px;border-radius:12px;border:1px solid rgba(201,168,76,0.3);background:rgba(201,168,76,0.07);"></div>
       <!-- Amount Due summary card -->
       <div id="duesAmountCard" style="margin-bottom:20px;padding:20px 24px;background:linear-gradient(135deg,rgba(201,168,76,0.12) 0%,rgba(201,168,76,0.04) 100%);border:1px solid rgba(201,168,76,0.3);border-radius:12px;display:none;">
         <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gray-500);margin-bottom:10px;"><i class="fas fa-receipt" style="margin-right:6px;color:var(--gold);"></i>Amount Due — Fiscal Year <span id="duesAmountYear"></span></div>
@@ -3527,6 +3529,61 @@ async function init() {
   document.getElementById('statEventsCount').textContent = allEvents.length;
   console.log('[Dues] member id:', currentMember && currentMember.id, 'chapter_dues_expiration:', currentMember && currentMember.chapter_dues_expiration, 'dues_current:', currentMember && currentMember.dues_current, 'dues_paid_year:', currentMember && currentMember.dues_paid_year, 'status:', duesStatus, 'all keys:', currentMember && Object.keys(currentMember));
   document.getElementById('statDuesPaid').textContent = duesStatus === 'active' ? 'Active' : duesStatus === 'renewal_needed' ? 'Renewal Needed' : duesStatus === 'lapsed' ? 'Lapsed' : '--';
+
+  // Dues page status banner
+  (function() {
+    var b = document.getElementById('duesPageStatusBanner');
+    if (!b) return;
+    var exp = currentMember && currentMember.chapter_dues_expiration;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var fmtExp = function(iso) {
+      var m = iso && iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? (parseInt(m[2]) + '/' + parseInt(m[3]) + '/' + m[1]) : (iso || '');
+    };
+
+    if (duesActive) {
+      // Paid — show "Paid through ..."
+      b.style.display = '';
+      b.style.background = 'rgba(201,168,76,0.07)';
+      b.style.borderColor = 'rgba(201,168,76,0.3)';
+      b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<i class="fas fa-check-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+        '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">Dues Status: Paid</div>' +
+        (exp ? '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Paid through ' + fmtExp(exp) + '</div>' : '') +
+        '</div></div>';
+    } else if (exp) {
+      var expDate = new Date(exp + 'T00:00:00');
+      if (today > expDate) {
+        // Expired
+        b.style.display = '';
+        b.style.background = 'rgba(201,168,76,0.07)';
+        b.style.borderColor = 'rgba(201,168,76,0.5)';
+        b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
+          '<i class="fas fa-exclamation-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+          '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRED</div>' +
+          '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Your membership expired on ' + fmtExp(exp) + '. Pay dues below to reinstate.</div>' +
+          '</div></div>';
+      } else {
+        // Check if in expiration window (Nov 16 – Dec 31)
+        var nov16 = new Date(today.getFullYear(), 10, 16);
+        if (today >= nov16) {
+          var expYear = exp.slice(0, 4);
+          b.style.display = '';
+          b.style.background = 'rgba(201,168,76,0.07)';
+          b.style.borderColor = 'rgba(201,168,76,0.35)';
+          b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
+            '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+            '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + expYear + '</div>' +
+            '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Chapter dues are due by December 31, ' + expYear + '. Pay below to maintain active membership.</div>' +
+            '</div></div>';
+        } else {
+          b.style.display = 'none';
+        }
+      }
+    } else {
+      b.style.display = 'none';
+    }
+  })();
 
   // Show expiration date on dues tile
   (function() {
