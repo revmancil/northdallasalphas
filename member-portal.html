@@ -3418,6 +3418,28 @@ async function init() {
     if (today <= graceEnd) return 'renewal_needed';
     return 'lapsed';
   }
+
+  // If the member record doesn't reflect paid dues (RLS may hide those fields),
+  // fall back to the dues table which members can always read for their own records.
+  if (currentMember && currentMember.id) {
+    try {
+      var nowYear = new Date();
+      var fiscalYearNow = String((nowYear.getMonth() + 1 >= 9) ? nowYear.getFullYear() + 1 : nowYear.getFullYear());
+      var duesRows = await sbGet('dues', 'member_id=eq.' + currentMember.id + '&year=eq.' + fiscalYearNow + '&paid=eq.true&select=year,paid', currentSession.access_token);
+      if (duesRows && duesRows.length) {
+        currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
+        currentMember.dues_current = true;
+      } else if (currentMember.email) {
+        // Also check dues_payments table (Zelle / admin-confirmed payments)
+        var dpRows = await sbGet('dues_payments', 'email=eq.' + encodeURIComponent(currentMember.email) + '&payment_status=eq.paid&notes=like.Chapter Dues · ' + fiscalYearNow + '*&select=payment_status', currentSession.access_token).catch(function(){ return []; });
+        if (dpRows && dpRows.length) {
+          currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
+          currentMember.dues_current = true;
+        }
+      }
+    } catch(e) {}
+  }
+
   const duesStatus = portalDuesStatus(currentMember);
   const duesActive = duesStatus === 'active' || duesStatus === 'renewal_needed';
 
