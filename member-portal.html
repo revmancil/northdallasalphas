@@ -353,11 +353,13 @@ backdrop-filter:blur(4px);}
     <div class="panel active" id="panel-dashboard">
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-icon"><i class="fas fa-calendar-check"></i></div><div class="stat-info"><div class="stat-value" id="statEventsCount">--</div><div class="stat-label">Upcoming Events</div></div></div>
-        <div class="stat-card"><div class="stat-icon green"><i class="fas fa-check-circle"></i></div><div class="stat-info"><div class="stat-value" id="statDuesPaid">--</div><div class="stat-label">Dues Status</div></div></div>
+        <div class="stat-card"><div class="stat-icon green"><i class="fas fa-check-circle"></i></div><div class="stat-info"><div class="stat-value" id="statDuesPaid">--</div><div class="stat-label">Dues Status</div><div id="statDuesExp" style="font-size:0.68rem;color:var(--gray-400);margin-top:1px;"></div></div></div>
         <div class="stat-card" id="statDuesOwedCard" style="display:none;cursor:pointer;" onclick="showPanel('dues')"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-dollar-sign"></i></div><div class="stat-info"><div class="stat-value" id="statDuesOwed">--</div><div class="stat-label">Dues Owed</div></div></div>
         <div class="stat-card"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-person"></i></div><div class="stat-info"><div class="stat-value" id="statImdpStatus">--</div><div class="stat-label">IMDP Status</div><div id="statImdpExp" style="font-size:0.68rem;color:var(--gray-400);margin-top:1px;"></div></div></div>
         <div class="stat-card"><div class="stat-icon" style="background:rgba(201,168,76,0.1);color:var(--gold);"><i class="fas fa-shield-halved"></i></div><div class="stat-info"><div class="stat-value" id="statRiskStatus">--</div><div class="stat-label">Risk Mgmt Status</div><div id="statRiskExp" style="font-size:0.68rem;color:var(--gray-400);margin-top:1px;"></div></div></div>
       </div>
+      <!-- Membership status banner -->
+      <div id="membershipBanner" style="display:none;padding:14px 20px;border-radius:10px;margin-bottom:20px;display:flex;align-items:center;gap:14px;"></div>
       <!-- SPEC §2 Step 4 — Visiting Brother Access Request card (hidden for non-visiting) -->
       <div id="vbAccessRequestCard" style="display:none;background:rgba(201,168,76,0.08);border:1px solid rgba(201,168,76,0.3);border-radius:10px;padding:20px 24px;margin-bottom:20px;">
         <h3 style="margin:0 0 8px;font-size:1rem;color:var(--gold);"><i class="fas fa-user-check"></i> Request Full Chapter Access</h3>
@@ -3525,6 +3527,52 @@ async function init() {
   document.getElementById('statEventsCount').textContent = allEvents.length;
   console.log('[Dues] member id:', currentMember && currentMember.id, 'chapter_dues_expiration:', currentMember && currentMember.chapter_dues_expiration, 'dues_current:', currentMember && currentMember.dues_current, 'dues_paid_year:', currentMember && currentMember.dues_paid_year, 'status:', duesStatus, 'all keys:', currentMember && Object.keys(currentMember));
   document.getElementById('statDuesPaid').textContent = duesStatus === 'active' ? 'Active' : duesStatus === 'renewal_needed' ? 'Renewal Needed' : duesStatus === 'lapsed' ? 'Lapsed' : '--';
+
+  // Show expiration date on dues tile
+  (function() {
+    var expEl = document.getElementById('statDuesExp');
+    if (!expEl) return;
+    var exp = currentMember && currentMember.chapter_dues_expiration;
+    if (exp) {
+      var expFmt = (function() {
+        var m = exp.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? (parseInt(m[2]) + '/' + parseInt(m[3]) + '/' + m[1]) : exp;
+      })();
+      expEl.textContent = 'Exp. ' + expFmt;
+    } else {
+      expEl.textContent = '';
+    }
+  })();
+
+  // Membership banner: expiring or expired warning for unpaid members
+  (function() {
+    var banner = document.getElementById('membershipBanner');
+    if (!banner || duesActive) { if (banner) banner.style.display = 'none'; return; }
+    var exp = currentMember && currentMember.chapter_dues_expiration;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var nov15 = new Date(today.getFullYear(), 10, 15);
+    if (exp) {
+      var expDate = new Date(exp + 'T00:00:00');
+      if (today > expDate) {
+        // Past expiration
+        banner.style.cssText = 'display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:10px;margin-bottom:20px;background:rgba(201,168,76,0.08);border:1px solid rgba(201,168,76,0.5);';
+        banner.innerHTML = '<i class="fas fa-exclamation-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+          '<div style="flex:1;"><strong style="color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRED</strong>' +
+          '<div style="font-size:0.82rem;color:rgba(255,255,255,0.6);margin-top:3px;">Your chapter membership expired on ' + (exp.replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(_,y,mo,d){return parseInt(mo)+'/'+parseInt(d)+'/'+y;})) + '. <a href="#" onclick="showPanel(\'dues\');return false;" style="color:#C9A84C;text-decoration:underline;">Pay dues now</a> to restore your active membership.</div></div>';
+        return;
+      }
+    }
+    if (today >= nov15) {
+      // Window open and past Nov 15 — expiring warning
+      var expYear = exp ? exp.slice(0,4) : String(today.getFullYear());
+      banner.style.cssText = 'display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:10px;margin-bottom:20px;background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.35);';
+      banner.innerHTML = '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+        '<div style="flex:1;"><strong style="color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + expYear + '</strong>' +
+        '<div style="font-size:0.82rem;color:rgba(255,255,255,0.6);margin-top:3px;">Chapter dues are due. <a href="#" onclick="showPanel(\'dues\');return false;" style="color:#C9A84C;text-decoration:underline;">Pay dues</a> to maintain your active membership.</div></div>';
+    } else {
+      banner.style.display = 'none';
+    }
+  })();
 
   // Parse a certification date stored in any common format (YYYY-MM-DD, MM/DD/YYYY, M/D/YYYY, etc.)
   function parseCertDate(cert) {
