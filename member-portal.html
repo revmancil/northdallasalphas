@@ -3564,17 +3564,18 @@ async function init() {
           '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Your membership expired on ' + fmtExp(exp) + '. Pay dues below to reinstate.</div>' +
           '</div></div>';
       } else {
-        // Check if in expiration window (Nov 16 – Dec 31)
+        // Check if in expiration window (Nov 16 – Dec 31 of CURRENT year)
         var nov16 = new Date(today.getFullYear(), 10, 16);
-        if (today >= nov16) {
-          var expYear = exp.slice(0, 4);
+        var dec31 = new Date(today.getFullYear(), 11, 31);
+        if (today >= nov16 && today <= dec31) {
+          var curYear = today.getFullYear();
           b.style.display = '';
           b.style.background = 'rgba(201,168,76,0.07)';
           b.style.borderColor = 'rgba(201,168,76,0.35)';
           b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
             '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
-            '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + expYear + '</div>' +
-            '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Chapter dues are due by December 31, ' + expYear + '. Pay below to maintain active membership.</div>' +
+            '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + curYear + '</div>' +
+            '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Chapter dues are due by December 31, ' + curYear + '. Pay below to maintain active membership.</div>' +
             '</div></div>';
         } else {
           b.style.display = 'none';
@@ -3621,7 +3622,7 @@ async function init() {
     }
     if (today >= nov15) {
       // Window open and past Nov 15 — expiring warning
-      var expYear = exp ? exp.slice(0,4) : String(today.getFullYear());
+      var expYear = String(today.getFullYear());
       banner.style.cssText = 'display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:10px;margin-bottom:20px;background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.35);';
       banner.innerHTML = '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
         '<div style="flex:1;"><strong style="color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + expYear + '</strong>' +
