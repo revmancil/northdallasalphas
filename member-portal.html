@@ -2216,7 +2216,7 @@ async function startDuesStripeCheckout() {
         'apikey': SUPABASE_ANON_KEY,
         'Authorization': 'Bearer ' + currentSession.access_token
       },
-      body: JSON.stringify({ mode: 'dues', fullName: fullName, phone: phone, email: email, lateFee: getDuesStatus().isLate })
+      body: JSON.stringify({ mode: 'dues', fullName: fullName, phone: phone, email: email, lateFee: getDuesStatus().isLate, memberId: currentMember && currentMember.id })
     });
     var payload = null;
     try { payload = await r.json(); } catch (e1) { payload = { error: await r.text() }; }
@@ -3494,6 +3494,7 @@ async function init() {
   loadProfileForm(currentMember);
   prefillDuesPayFields();
   document.getElementById('statEventsCount').textContent = allEvents.length;
+  console.log('[Dues] chapter_dues_expiration:', currentMember && currentMember.chapter_dues_expiration, 'dues_current:', currentMember && currentMember.dues_current, 'dues_paid_year:', currentMember && currentMember.dues_paid_year, 'status:', duesStatus);
   document.getElementById('statDuesPaid').textContent = duesStatus === 'active' ? 'Active' : duesStatus === 'renewal_needed' ? 'Renewal Needed' : duesStatus === 'lapsed' ? 'Lapsed' : '--';
 
   // Parse a certification date stored in any common format (YYYY-MM-DD, MM/DD/YYYY, M/D/YYYY, etc.)
