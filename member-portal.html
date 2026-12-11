@@ -3523,7 +3523,7 @@ async function init() {
   loadProfileForm(currentMember);
   prefillDuesPayFields();
   document.getElementById('statEventsCount').textContent = allEvents.length;
-  console.log('[Dues] chapter_dues_expiration:', currentMember && currentMember.chapter_dues_expiration, 'dues_current:', currentMember && currentMember.dues_current, 'dues_paid_year:', currentMember && currentMember.dues_paid_year, 'status:', duesStatus);
+  console.log('[Dues] member id:', currentMember && currentMember.id, 'chapter_dues_expiration:', currentMember && currentMember.chapter_dues_expiration, 'dues_current:', currentMember && currentMember.dues_current, 'dues_paid_year:', currentMember && currentMember.dues_paid_year, 'status:', duesStatus, 'all keys:', currentMember && Object.keys(currentMember));
   document.getElementById('statDuesPaid').textContent = duesStatus === 'active' ? 'Active' : duesStatus === 'renewal_needed' ? 'Renewal Needed' : duesStatus === 'lapsed' ? 'Lapsed' : '--';
 
   // Parse a certification date stored in any common format (YYYY-MM-DD, MM/DD/YYYY, M/D/YYYY, etc.)
