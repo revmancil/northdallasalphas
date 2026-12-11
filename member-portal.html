@@ -3116,10 +3116,10 @@ function renderDirectoryList(members) {
     const sinceMeta = sinceParts.join(' &middot; ');
 
     const certParts = [];
-    const imdpDate = displayOptionalDate(m.imdp_certified);
-    const riskDate = displayOptionalDate(m.risk_mgmt_certified);
-    if (imdpDate) certParts.push('IMDP ' + escHtml(imdpDate));
-    if (riskDate) certParts.push('Risk Mgmt ' + escHtml(riskDate));
+    const imdpDate = displayOptionalDate(m.imdp_expiration || m.imdp_certified);
+    const riskDate = displayOptionalDate(m.risk_mgmt_expiration || m.risk_mgmt_certified);
+    if (imdpDate) certParts.push('IMDP exp. ' + escHtml(imdpDate));
+    if (riskDate) certParts.push('Risk Mgmt exp. ' + escHtml(riskDate));
     const certMeta = certParts.join(' &middot; ');
 
     const birthday = formatBirthday(m.birthday);
@@ -3511,7 +3511,7 @@ async function init() {
 
   // IMDP Status
   (function() {
-    var cert = currentMember && currentMember.imdp_certified;
+    var cert = currentMember && (currentMember.imdp_expiration || currentMember.imdp_certified);
     var statusEl = document.getElementById('statImdpStatus');
     var expEl    = document.getElementById('statImdpExp');
     if (!cert) { if (statusEl) statusEl.textContent = 'Not Certified'; return; }
@@ -3525,7 +3525,7 @@ async function init() {
 
   // Risk Management Status
   (function() {
-    var cert = currentMember && currentMember.risk_mgmt_certified;
+    var cert = currentMember && (currentMember.risk_mgmt_expiration || currentMember.risk_mgmt_certified);
     var statusEl = document.getElementById('statRiskStatus');
     var expEl    = document.getElementById('statRiskExp');
     if (!cert) { if (statusEl) statusEl.textContent = 'Not Certified'; return; }
