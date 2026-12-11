@@ -1453,6 +1453,7 @@ let allMembers     = [];
 var _duesWindowConfig = null; // loaded from site_content payments
 var _memberDuesStatus = 'lapsed'; // set during portal init; used by renderDuesLateFeeNotice
 var _memberFoundInFinancePayments = false; // true if a paid record was found in finance_payments
+var _memberPaidCurrentFY = false; // true if paid for the current fiscal year specifically
 
 // Returns base dues in cents, accounting for 50-year senior discount ($200 instead of $300)
 function getMemberBaseDuesCents() {
@@ -3448,6 +3449,8 @@ async function init() {
         currentMember.chapter_dues_expiration = fiscalYearNow + '-12-31';
         currentMember.dues_current = true;
         _memberFoundInFinancePayments = true;
+        // Check if any of those rows are for the current fiscal year specifically
+        _memberPaidCurrentFY = fpRows.some(function(r){ return String(r.fiscal_year) === fiscalYearNow; });
       }
     } catch(e) {}
   }
@@ -3543,46 +3546,35 @@ async function init() {
       return m ? (parseInt(m[2]) + '/' + parseInt(m[3]) + '/' + m[1]) : (iso || '');
     };
 
-    if (_memberFoundInFinancePayments) {
-      // Paid — show "Paid through ..."
-      b.style.display = '';
-      b.style.background = 'rgba(201,168,76,0.07)';
-      b.style.borderColor = 'rgba(201,168,76,0.3)';
+    var curYear = today.getFullYear();
+    var nov16 = new Date(curYear, 10, 16);
+    var dec31 = new Date(curYear, 11, 31);
+    var expDate = exp ? new Date(exp + 'T00:00:00') : null;
+
+    if (_memberPaidCurrentFY) {
+      // Paid for current fiscal year — show confirmed status
+      b.style.cssText = 'display:block;margin-bottom:20px;padding:16px 20px;border-radius:12px;border:1px solid rgba(201,168,76,0.3);background:rgba(201,168,76,0.07);';
       b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
         '<i class="fas fa-check-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
         '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">Dues Status: Paid</div>' +
         (exp ? '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Paid through ' + fmtExp(exp) + '</div>' : '') +
         '</div></div>';
-    } else if (exp) {
-      var expDate = new Date(exp + 'T00:00:00');
-      if (today > expDate) {
-        // Expired
-        b.style.display = '';
-        b.style.background = 'rgba(201,168,76,0.07)';
-        b.style.borderColor = 'rgba(201,168,76,0.5)';
-        b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
-          '<i class="fas fa-exclamation-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
-          '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRED</div>' +
-          '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Your membership expired on ' + fmtExp(exp) + '. Pay dues below to reinstate.</div>' +
-          '</div></div>';
-      } else {
-        // Check if in expiration window (Nov 16 – Dec 31 of CURRENT year)
-        var nov16 = new Date(today.getFullYear(), 10, 16);
-        var dec31 = new Date(today.getFullYear(), 11, 31);
-        if (today >= nov16 && today <= dec31) {
-          var curYear = today.getFullYear();
-          b.style.display = '';
-          b.style.background = 'rgba(201,168,76,0.07)';
-          b.style.borderColor = 'rgba(201,168,76,0.35)';
-          b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
-            '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
-            '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + curYear + '</div>' +
-            '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Chapter dues are due by December 31, ' + curYear + '. Pay below to maintain active membership.</div>' +
-            '</div></div>';
-        } else {
-          b.style.display = 'none';
-        }
-      }
+    } else if (expDate && today > expDate) {
+      // Past expiration date — EXPIRED
+      b.style.cssText = 'display:block;margin-bottom:20px;padding:16px 20px;border-radius:12px;border:1px solid rgba(201,168,76,0.5);background:rgba(201,168,76,0.07);';
+      b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<i class="fas fa-exclamation-circle" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+        '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRED</div>' +
+        '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Your membership expired on ' + fmtExp(exp) + '. Pay dues below to reinstate.</div>' +
+        '</div></div>';
+    } else if (today >= nov16 && today <= dec31) {
+      // Nov 16 – Dec 31 window and not paid for current FY — EXPIRING
+      b.style.cssText = 'display:block;margin-bottom:20px;padding:16px 20px;border-radius:12px;border:1px solid rgba(201,168,76,0.35);background:rgba(201,168,76,0.07);';
+      b.innerHTML = '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<i class="fas fa-triangle-exclamation" style="font-size:1.3rem;color:#C9A84C;flex-shrink:0;"></i>' +
+        '<div><div style="font-weight:700;color:#C9A84C;font-size:0.95rem;">CHAPTER MEMBERSHIP EXPIRING 12/31/' + curYear + '</div>' +
+        '<div style="font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;">Chapter dues are due by December 31, ' + curYear + '. Pay below to maintain active membership.</div>' +
+        '</div></div>';
     } else {
       b.style.display = 'none';
     }
@@ -3607,7 +3599,7 @@ async function init() {
   // Membership banner: expiring or expired warning for unpaid members
   (function() {
     var banner = document.getElementById('membershipBanner');
-    if (!banner || _memberFoundInFinancePayments) { if (banner) banner.style.display = 'none'; return; }
+    if (!banner || _memberPaidCurrentFY) { if (banner) banner.style.display = 'none'; return; }
     var exp = currentMember && currentMember.chapter_dues_expiration;
     var today = new Date(); today.setHours(0,0,0,0);
     var nov15 = new Date(today.getFullYear(), 10, 15);
