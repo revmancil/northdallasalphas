@@ -6629,8 +6629,8 @@ function imdpEligible(m) {
   const grandTaxOk  = isLife || m.grand_tax_paid;
   const duesOk      = rosterDuesStatus(m) !== 'lapsed';
   const today       = new Date().toISOString().slice(0, 10);
-  const imdpOk      = m.imdp_certified && m.imdp_certified >= today;
-  const riskOk      = m.risk_mgmt_certified && m.risk_mgmt_certified >= today;
+  const imdpOk      = (m.imdp_expiration || m.imdp_certified) && (m.imdp_expiration || m.imdp_certified) >= today;
+  const riskOk      = (m.risk_mgmt_expiration || m.risk_mgmt_certified) && (m.risk_mgmt_expiration || m.risk_mgmt_certified) >= today;
   return !!(grandTaxOk && duesOk && imdpOk && riskOk);
 }
 
@@ -6691,8 +6691,8 @@ function renderRosterGroup(m) {
     // Row 2 — Compliance & Certifications
     '<div class="roster-row2">' +
     '<div class="roster-row-label">Compliance &amp; Certifications</div>' +
-    '<div class="roster-cell"><div class="roster-cell-key">Risk Mgmt Certified</div>'  + rosterVal(normalizeOptionalDateValue(m.risk_mgmt_certified)) + '</div>' +
-    '<div class="roster-cell"><div class="roster-cell-key">IMDP Certified</div>'       + rosterVal(normalizeOptionalDateValue(m.imdp_certified))      + '</div>' +
+    '<div class="roster-cell"><div class="roster-cell-key">Risk Mgmt Expires</div>'  + rosterVal(normalizeOptionalDateValue(m.risk_mgmt_expiration || m.risk_mgmt_certified)) + '</div>' +
+    '<div class="roster-cell"><div class="roster-cell-key">IMDP Expires</div>'       + rosterVal(normalizeOptionalDateValue(m.imdp_expiration || m.imdp_certified))      + '</div>' +
     '<div class="roster-cell"><div class="roster-cell-key">Grand Tax Paid</div>'       + (isLife ? '<span class="roster-badge" style="background:rgba(201,168,76,0.15);color:#C9A84C;border:1px solid rgba(201,168,76,0.4);font-weight:700;">Life Member</span>' : rosterYesNo(m.grand_tax_paid)) + '</div>' +
     '<div class="roster-cell"><div class="roster-cell-key">Chapter Dues Paid</div>'    + rosterYesNo(m.dues_current)                                  + '</div>' +
     '<div class="roster-cell"><div class="roster-cell-key">Dues Expiration</div>' +
@@ -7154,8 +7154,8 @@ const BROTHERS_DIRECTORY_FIELDS = [
   { key: 'birthday',            label: 'Birthday',           width: '120px', contact: true  },
   { key: 'life_member_date',    label: 'Life Member Date',   width: '130px', member: true   },
   { key: 'life_member_number',  label: 'Life Member #',      width: '130px', member: true   },
-  { key: 'imdp_certified',      label: 'IMDP Cert. Date',    width: '130px', member: true   },
-  { key: 'risk_mgmt_certified', label: 'Risk Mgmt Date',     width: '130px', member: true   }
+  { key: 'imdp_expiration',      label: 'IMDP Expires',       width: '130px', member: true   },
+  { key: 'risk_mgmt_expiration', label: 'Risk Mgmt Expires',  width: '130px', member: true   }
 ];
 let bdShowMemberCols = false; // default: contact info only
 let brothersDirectoryData = [];
