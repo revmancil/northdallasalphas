@@ -3688,7 +3688,12 @@ function renderDuesLateFeeNotice() {
   // Also update dashboard dues stat card — hide if already paid
   var statDuesOwed = document.getElementById('statDuesOwed');
   var statDuesOwedCard = document.getElementById('statDuesOwedCard');
-  var alreadyPaid = _memberDuesStatus === 'active' || _memberDuesStatus === 'renewal_needed';
+  var _now2 = new Date();
+  var _fy = (_now2.getMonth() + 1 >= 9) ? _now2.getFullYear() + 1 : _now2.getFullYear();
+  var _fyEnd = _fy + '-12-31';
+  var _exp = currentMember && currentMember.chapter_dues_expiration;
+  var alreadyPaid = _memberDuesStatus === 'active' || _memberDuesStatus === 'renewal_needed' ||
+    (_exp && _exp >= _fyEnd);
   if (status.inWindow && !alreadyPaid) {
     if (statDuesOwed) statDuesOwed.textContent = '$' + totalDollars.toFixed(2);
     if (statDuesOwedCard) statDuesOwedCard.style.display = '';
