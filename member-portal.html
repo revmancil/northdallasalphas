@@ -3654,7 +3654,7 @@ function renderDuesLateFeeNotice() {
   var amountYear = document.getElementById('duesAmountYear');
   var amountBreakdown = document.getElementById('duesAmountBreakdown');
   var amountTotal = document.getElementById('duesAmountTotal');
-  if (amountCard && status.inWindow) {
+  if (amountCard && status.inWindow && !alreadyPaid) {
     amountCard.style.display = '';
     var fiscalYear = new Date().getFullYear();
     if (amountYear) amountYear.textContent = fiscalYear;
@@ -3673,10 +3673,11 @@ function renderDuesLateFeeNotice() {
     amountCard.style.display = 'none';
   }
 
-  // Also update dashboard dues stat card
+  // Also update dashboard dues stat card — hide if already paid
   var statDuesOwed = document.getElementById('statDuesOwed');
   var statDuesOwedCard = document.getElementById('statDuesOwedCard');
-  if (status.inWindow) {
+  var alreadyPaid = (typeof duesStatus !== 'undefined') && (duesStatus === 'active' || duesStatus === 'renewal_needed');
+  if (status.inWindow && !alreadyPaid) {
     if (statDuesOwed) statDuesOwed.textContent = '$' + totalDollars.toFixed(2);
     if (statDuesOwedCard) statDuesOwedCard.style.display = '';
   } else {
