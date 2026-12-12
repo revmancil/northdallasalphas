@@ -1516,6 +1516,9 @@
       <button class="sidebar-link" data-section="helpdesk" onclick="showPanel('helpdesk');loadHelpdeskPanel()">
         <i class="fas fa-inbox"></i> Issue Inbox
       </button>
+      <button class="sidebar-link" data-section="audit-log" onclick="showPanel('audit-log');loadAuditLog()">
+        <i class="fas fa-history"></i> Audit Log
+      </button>
     </div>
   </div>
 
@@ -4285,6 +4288,33 @@
       </div>
     </div><!-- end panel-helpdesk -->
 
+    <div id="panel-audit-log" class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title"><i class="fas fa-history"></i> Admin Audit Log</h2>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="auditSearch" placeholder="Search by name, action, or admin..."
+          style="flex:1;min-width:200px;padding:8px 12px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;color:#111;font-size:0.85rem;"
+          oninput="filterAuditLog()" />
+        <select id="auditActionFilter" onchange="filterAuditLog()"
+          style="padding:8px 12px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;color:#111;font-size:0.85rem;">
+          <option value="">All Actions</option>
+          <option value="member_status_change">Member Status Change</option>
+          <option value="dues_confirmed">Dues Confirmed</option>
+          <option value="dues_expiration_set">Dues Expiration Set</option>
+          <option value="zelle_confirmed">Zelle Confirmed</option>
+          <option value="manual_payment">Manual Payment</option>
+          <option value="portal_access_change">Portal Access Change</option>
+        </select>
+        <button onclick="loadAuditLog()" class="btn-sm" style="background:rgba(201,168,76,0.15);color:var(--gold);border:1px solid rgba(201,168,76,0.3);">
+          <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+      </div>
+      <div id="auditLogTable" style="overflow-x:auto;">
+        <div class="empty-state"><i class="fas fa-history"></i><p>Loading audit log...</p></div>
+      </div>
+    </div><!-- end panel-audit-log -->
+
   </main>
 </div>
 
@@ -4355,7 +4385,8 @@ const PANEL_META = {
   reimbursements:       ['Reimbursements',      'Review and approve member reimbursement requests'],
   'committees-admin':   ['Committees',          'Manage chapter committees and membership'],
   'event-planning':     ['Event Planning',      'Plan events with tasks, timelines, and budgets'],
-  helpdesk:             ['Help Desk',           'Review and manage member-submitted issues']
+  helpdesk:             ['Help Desk',           'Review and manage member-submitted issues'],
+  'audit-log':          ['Admin Audit Log',     'Track all admin actions and changes']
 };
 
 // ── Admin Permissions (full admin vs. restricted to certain sections) ──
@@ -5164,6 +5195,7 @@ async function accessUpdateStatus(memberId, portalAccess) {
   }
   try {
     await sbPatch('members', 'id=eq.' + encodeURIComponent(memberId), payload, token);
+    logAudit('portal_access_change', m ? [m.first_name, m.last_name].filter(Boolean).join(' ') : memberId, memberId, {to: portalAccess, from: m && m.portal_access || 'unknown'});
     if (m) { m.portal_access = portalAccess; m.updated_at = payload.updated_at; if (payload.status) m.status = payload.status; }
     renderAccessTable();
     showToast(portalAccess === 'granted' ? 'Full portal access granted.'
@@ -6825,6 +6857,7 @@ async function saveChapterDuesExpiration(memberId, newDate) {
     await sbPatch('members', 'id=eq.' + encodeURIComponent(memberId),
       { chapter_dues_expiration: newDate || null, dues_current: duesCurrent }, token);
     var m = allComplianceMembers.find(function(x) { return String(x.id) === String(memberId); });
+    logAudit('dues_expiration_set', m ? [m.first_name, m.last_name].filter(Boolean).join(' ') : memberId, memberId, {expiration: newDate || 'cleared'});
     if (m) { m.chapter_dues_expiration = newDate || null; m.dues_current = duesCurrent; }
     renderRosterPage();
     showToast('Dues expiration updated.', 'success');
@@ -6896,6 +6929,7 @@ async function updateMemberStatus(memberId, approvalType) {
     };
     if (isChapter) payload.chapter_active_date = new Date().toISOString().slice(0, 10);
     await sbPatch('members', 'id=eq.' + encodeURIComponent(memberId), payload, token);
+    logAudit('member_status_change', [m.first_name, m.last_name].filter(Boolean).join(' '), memberId, {to: approvalType, from: m.portal_access || 'pending'});
 
     // For chapter brothers: add to Brothers Directory
     if (isChapter && m.alpha_id) {
@@ -14999,6 +15033,7 @@ async function confirmZellePayment(duesId, memberId, fiscalYear) {
       }).catch(function(e) { console.warn('Receipt email failed:', e); });
     }
 
+    logAudit('zelle_confirmed', fullName, memberId || null, {fiscal_year: fy, amount: '$' + (amountCents/100).toFixed(2)});
     showToast('Payment confirmed — receipt sent to ' + (memberInfo.email || 'member') + '.');
     loadPendingZelle();
     _fetchDuesPayments();
@@ -15099,6 +15134,7 @@ async function submitDuesRecord() {
     }
 
     if (inserted) _duesPayments.unshift(Object.assign({}, inserted, { _source: 'legacy' }));
+    logAudit('manual_payment', name, memberId || null, {fiscal_year: fy, amount: '$' + (amountCents/100).toFixed(2), method: method});
     showToast('Payment recorded successfully.');
     // Reset form
     ['duesRecordMember','duesRecordName','duesRecordEmail','duesRecordPhone','duesRecordAmount','duesRecordNotes'].forEach(function(id) {
@@ -17049,6 +17085,127 @@ function vtgExportPdfById(id) {
   }
   doc.save('XTL_Voting_' + (m.date||'meeting').replace(/\//g,'-') + '.pdf');
   showToast('PDF downloaded.', 'success');
+}
+
+/* ============================================================
+   AUDIT LOG
+   Run this SQL once in Supabase SQL Editor to create the table:
+
+   CREATE TABLE IF NOT EXISTS member_audit_log (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     action_type text NOT NULL,
+     admin_email text,
+     target_member_id uuid,
+     target_member_name text,
+     details jsonb,
+     created_at timestamptz DEFAULT now()
+   );
+   ALTER TABLE member_audit_log ENABLE ROW LEVEL SECURITY;
+   CREATE POLICY "Admins can insert audit log" ON member_audit_log FOR INSERT TO authenticated WITH CHECK (true);
+   CREATE POLICY "Admins can read audit log"   ON member_audit_log FOR SELECT TO authenticated USING (true);
+============================================================ */
+
+async function logAudit(actionType, targetName, targetId, details) {
+  try {
+    var token = getAdminToken();
+    if (!token) return;
+    var session = getAdminSession ? getAdminSession() : null;
+    var adminEmail = (session && session.user && session.user.email) || sessionStorage.getItem('nda_admin_user') || 'admin';
+    await fetch(SUPABASE_URL + '/rest/v1/member_audit_log', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + token,
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify({
+        action_type: actionType,
+        admin_email: adminEmail,
+        target_member_id: targetId || null,
+        target_member_name: targetName || null,
+        details: details || null
+      })
+    });
+  } catch(e) {}
+}
+
+var _auditLogRows = [];
+
+async function loadAuditLog() {
+  var container = document.getElementById('auditLogTable');
+  if (!container) return;
+  container.innerHTML = '<div class="empty-state"><i class="fas fa-sync-alt fa-spin"></i><p>Loading...</p></div>';
+  var token = getAdminToken();
+  if (!token) { container.innerHTML = '<div class="empty-state"><p>Not authenticated.</p></div>'; return; }
+  try {
+    var rows = await sbGet('member_audit_log', 'order=created_at.desc&limit=500', token);
+    _auditLogRows = rows || [];
+    renderAuditLog(_auditLogRows);
+  } catch(e) {
+    container.innerHTML = '<div class="empty-state"><p>Error loading audit log. Make sure the member_audit_log table has been created in Supabase.</p></div>';
+  }
+}
+
+function filterAuditLog() {
+  var q = (document.getElementById('auditSearch').value || '').toLowerCase();
+  var action = document.getElementById('auditActionFilter').value;
+  var filtered = _auditLogRows.filter(function(r) {
+    if (action && r.action_type !== action) return false;
+    if (q) {
+      var hay = ((r.target_member_name||'') + ' ' + (r.action_type||'') + ' ' + (r.admin_email||'') + ' ' + JSON.stringify(r.details||'')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  renderAuditLog(filtered);
+}
+
+function renderAuditLog(rows) {
+  var container = document.getElementById('auditLogTable');
+  if (!container) return;
+  if (!rows || !rows.length) {
+    container.innerHTML = '<div class="empty-state"><i class="fas fa-history"></i><p>No audit log entries found.</p></div>';
+    return;
+  }
+  var actionLabels = {
+    member_status_change:  'Status Change',
+    dues_confirmed:        'Dues Confirmed',
+    dues_expiration_set:   'Dues Exp. Set',
+    zelle_confirmed:       'Zelle Confirmed',
+    manual_payment:        'Manual Payment',
+    portal_access_change:  'Portal Access'
+  };
+  var html = '<table style="width:100%;border-collapse:collapse;font-size:0.83rem;">' +
+    '<thead><tr style="border-bottom:2px solid rgba(201,168,76,0.3);">' +
+    '<th style="padding:10px 12px;text-align:left;color:var(--gold);font-weight:700;white-space:nowrap;">Date/Time</th>' +
+    '<th style="padding:10px 12px;text-align:left;color:var(--gold);font-weight:700;">Action</th>' +
+    '<th style="padding:10px 12px;text-align:left;color:var(--gold);font-weight:700;">Member</th>' +
+    '<th style="padding:10px 12px;text-align:left;color:var(--gold);font-weight:700;">Admin</th>' +
+    '<th style="padding:10px 12px;text-align:left;color:var(--gold);font-weight:700;">Details</th>' +
+    '</tr></thead><tbody>';
+  rows.forEach(function(r, i) {
+    var dt = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
+    var label = actionLabels[r.action_type] || r.action_type || '—';
+    var details = '';
+    if (r.details) {
+      try {
+        var d = typeof r.details === 'string' ? JSON.parse(r.details) : r.details;
+        details = Object.entries(d).map(function(kv) {
+          return '<span style="color:#888;">' + escHtml(String(kv[0])) + ':</span> ' + escHtml(String(kv[1]));
+        }).join(' &bull; ');
+      } catch(e) { details = escHtml(String(r.details)); }
+    }
+    html += '<tr style="border-bottom:1px solid #f0f0f0;' + (i%2===0?'':'background:#fafafa;') + '">' +
+      '<td style="padding:10px 12px;white-space:nowrap;color:#888;">' + dt + '</td>' +
+      '<td style="padding:10px 12px;"><span style="background:rgba(201,168,76,0.12);color:#C9A84C;padding:2px 8px;border-radius:4px;font-size:0.76rem;font-weight:700;">' + escHtml(label) + '</span></td>' +
+      '<td style="padding:10px 12px;color:#222;">' + escHtml(r.target_member_name || '—') + '</td>' +
+      '<td style="padding:10px 12px;color:#888;font-size:0.78rem;">' + escHtml(r.admin_email || '—') + '</td>' +
+      '<td style="padding:10px 12px;color:#555;">' + (details || '—') + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
 }
 </script>
 
