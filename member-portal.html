@@ -4971,6 +4971,19 @@ async function submitHelpdeskIssue() {
       status: 'open'
     };
     await sbPost('helpdesk_issues', body, token);
+    // Notify admins (fire-and-forget)
+    fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({
+        type: 'helpdesk_issue',
+        memberName: body.member_name,
+        email: body.member_email,
+        description: body.description,
+        category: body.category,
+        priority: body.priority
+      })
+    }).catch(function(){});
     closeHelpdeskModal();
     showToast('Issue reported. Thank you, Brother.');
   } catch(e) {

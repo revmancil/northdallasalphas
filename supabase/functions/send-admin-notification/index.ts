@@ -24,6 +24,7 @@ const ROLE_SECTIONS: Record<string, string[]> = {
   communications: ["member-announcements", "chapter-news", "newsletters", "meetings"],
   finance:        ["requisitions", "reimbursements", "finance", "dues"],
   membership:     ["members"],
+  helpdesk:       ["helpdesk", "help-desk"],
 };
 
 // Returns deduplicated list of admin emails matching a role group.
@@ -501,6 +502,36 @@ serve(async (req) => {
     );
     const ok = await sendEmail(resendKey, from, [toEmail], subject, html);
     return json({ sent: ok, recipients: 1 });
+  }
+
+  // ── Helpdesk issue → Helpdesk admins (fallback: all admins) ─────────────────
+  if (type === "helpdesk_issue") {
+    const name        = String(payload.memberName ?? payload.name ?? "A brother").trim();
+    const email       = String(payload.email      ?? "").trim();
+    const description = String(payload.description ?? "").trim();
+    const category    = String(payload.category   ?? "General").trim();
+    const priority    = String(payload.priority   ?? "Normal").trim();
+    const { subject, html } = {
+      subject: `Help Desk Request — ${name}`,
+      html: emailShell(
+        "🛠️",
+        "New Help Desk Request",
+        "North Dallas Alphas — Help Desk",
+        `<strong style="color:#fff;">${esc(name)}</strong> submitted a help desk request and is awaiting a response.<br><br>
+         <strong style="color:${gold};">Email:</strong> ${esc(email)}<br>
+         <strong style="color:${gold};">Category:</strong> ${esc(category)}<br>
+         <strong style="color:${gold};">Priority:</strong> ${esc(priority)}<br><br>
+         <strong style="color:${gold};">Description:</strong><br>${esc(description)}`,
+        "Review in Dashboard",
+        dashboardUrl + "#helpdesk",
+      ),
+    };
+    const to = supabaseUrl && serviceKey
+      ? await getAdminEmails(supabaseUrl, serviceKey, "helpdesk")
+      : [fallbackEmail];
+    const recipients = to.length ? to : [fallbackEmail];
+    const ok = await sendEmail(resendKey, from, recipients, subject, html);
+    return json({ sent: ok, recipients: recipients.length });
   }
 
   return json({ error: "Unknown notification type: " + type }, 400);
