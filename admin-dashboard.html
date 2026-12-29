@@ -13970,6 +13970,13 @@ async function approveRequisition() {
     renderRequisitionsAdmin();
     closeReqModal();
     showToast('Requisition approved.' + (method==='personal_reimbursement' ? ' Reimbursement form auto-created.' : ''));
+    if (r && r.member_email) {
+      var amt = r.amount_cents ? '$' + (r.amount_cents / 100).toFixed(2) : '';
+      fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ type: 'requisition_status', memberEmail: r.member_email, memberName: r.member_name || '', status: 'approved', description: r.description || '', amount: amt, note: note })
+      }).catch(function(){});
+    }
   } catch(e) { showToast('Could not approve: '+(e.message||'error'),'error'); }
   finally { document.getElementById('reqModalSpinner').style.display='none'; }
 }
@@ -13991,6 +13998,14 @@ async function denyRequisition() {
     renderRequisitionsAdmin();
     closeReqModal();
     showToast('Requisition denied.');
+    var rDeny = _allRequisitions.find(function(x){ return String(x.id)===String(id); });
+    if (rDeny && rDeny.member_email) {
+      var amtDeny = rDeny.amount_cents ? '$' + (rDeny.amount_cents / 100).toFixed(2) : '';
+      fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ type: 'requisition_status', memberEmail: rDeny.member_email, memberName: rDeny.member_name || '', status: 'denied', description: rDeny.description || '', amount: amtDeny, note: note })
+      }).catch(function(){});
+    }
   } catch(e) { showToast('Could not deny: '+(e.message||'error'),'error'); }
   finally { document.getElementById('reqModalSpinner').style.display='none'; }
 }
@@ -14155,6 +14170,13 @@ async function approveReimbursement() {
     renderReimbursementsAdmin();
     closeReimbModal();
     showToast('Reimbursement approved. Issue payment per the member\'s instructions.');
+    if (r && r.member_email) {
+      var amtR = r.amount_cents ? '$' + (r.amount_cents / 100).toFixed(2) : '';
+      fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ type: 'reimbursement_status', memberEmail: r.member_email, memberName: r.member_name || '', status: 'approved', description: r.item_service || '', amount: amtR, note: note })
+      }).catch(function(){});
+    }
   } catch(e) { showToast('Could not approve: '+(e.message||'error'),'error'); }
   finally { document.getElementById('reimbModalSpinner').style.display='none'; }
 }
@@ -14174,6 +14196,14 @@ async function denyReimbursement() {
     renderReimbursementsAdmin();
     closeReimbModal();
     showToast('Reimbursement denied.');
+    var rD = _allReimbursements.find(function(x){ return String(x.id)===String(id); });
+    if (rD && rD.member_email) {
+      var amtRD = rD.amount_cents ? '$' + (rD.amount_cents / 100).toFixed(2) : '';
+      fetch(SUPABASE_URL + '/functions/v1/send-admin-notification', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ type: 'reimbursement_status', memberEmail: rD.member_email, memberName: rD.member_name || '', status: 'denied', description: rD.item_service || '', amount: amtRD, note: note })
+      }).catch(function(){});
+    }
   } catch(e) { showToast('Could not deny: '+(e.message||'error'),'error'); }
   finally { document.getElementById('reimbModalSpinner').style.display='none'; }
 }

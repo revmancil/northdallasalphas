@@ -534,5 +534,80 @@ serve(async (req) => {
     return json({ sent: ok, recipients: recipients.length });
   }
 
+  // ── Helpdesk reply → email directly to the brother ───────────────────────
+  if (type === "helpdesk_reply") {
+    const memberEmail = String(payload.memberEmail ?? "").trim();
+    const memberName  = String(payload.memberName  ?? "Brother").trim();
+    const response    = String(payload.response    ?? "").trim();
+    const status      = String(payload.status      ?? "updated").trim();
+    if (!memberEmail) return json({ error: "memberEmail required" }, 400);
+    const subject = "Help Desk Update — North Dallas Alphas";
+    const html = emailShell(
+      "🛠️",
+      "Help Desk Response",
+      "North Dallas Alphas — Help Desk",
+      `Brother <strong style="color:#fff;">${esc(memberName)}</strong>, a chapter administrator has responded to your help desk request.<br><br>
+       <strong style="color:${gold};">Status:</strong> ${esc(status.charAt(0).toUpperCase() + status.slice(1))}<br><br>
+       <strong style="color:${gold};">Response:</strong><br>${esc(response)}`,
+      "View Member Portal",
+      "https://northdallasalphas.com/member-portal.html",
+    );
+    const ok = await sendEmail(resendKey, from, [memberEmail], subject, html);
+    return json({ sent: ok });
+  }
+
+  // ── Requisition status update → email member ──────────────────────────────
+  if (type === "requisition_status") {
+    const memberEmail = String(payload.memberEmail ?? "").trim();
+    const memberName  = String(payload.memberName  ?? "Brother").trim();
+    const status      = String(payload.status      ?? "").trim();
+    const description = String(payload.description ?? "your request").trim();
+    const amount      = String(payload.amount      ?? "").trim();
+    const note        = String(payload.note        ?? "").trim();
+    if (!memberEmail || !status) return json({ error: "memberEmail and status required" }, 400);
+    const approved = status === "approved";
+    const html = emailShell(
+      approved ? "✅" : "❌",
+      approved ? "Requisition Approved" : "Requisition Not Approved",
+      "North Dallas Alphas — Finance",
+      `Brother <strong style="color:#fff;">${esc(memberName)}</strong>, your requisition request has been reviewed.<br><br>
+       <strong style="color:${gold};">Description:</strong> ${esc(description)}<br>
+       ${amount ? `<strong style="color:${gold};">Amount:</strong> ${esc(amount)}<br>` : ""}
+       <strong style="color:${gold};">Decision:</strong> <strong style="color:${approved ? "#4ade80" : "#f87171"};">${approved ? "Approved" : "Not Approved"}</strong>
+       ${note ? `<br><br><strong style="color:${gold};">Note from leadership:</strong> ${esc(note)}` : ""}`,
+      "View Member Portal",
+      "https://northdallasalphas.com/member-portal.html",
+    );
+    const reqSubject = approved ? "Requisition Approved — North Dallas Alphas" : "Requisition Update — North Dallas Alphas";
+    const ok = await sendEmail(resendKey, from, [memberEmail], reqSubject, html);
+    return json({ sent: ok });
+  }
+
+  // ── Reimbursement status update → email member ────────────────────────────
+  if (type === "reimbursement_status") {
+    const memberEmail = String(payload.memberEmail ?? "").trim();
+    const memberName  = String(payload.memberName  ?? "Brother").trim();
+    const status      = String(payload.status      ?? "").trim();
+    const description = String(payload.description ?? "your request").trim();
+    const amount      = String(payload.amount      ?? "").trim();
+    const note        = String(payload.note        ?? "").trim();
+    if (!memberEmail || !status) return json({ error: "memberEmail and status required" }, 400);
+    const approved = status === "approved";
+    const html = emailShell(
+      approved ? "✅" : "❌",
+      approved ? "Reimbursement Approved" : "Reimbursement Not Approved",
+      "North Dallas Alphas — Finance",
+      `Brother <strong style="color:#fff;">${esc(memberName)}</strong>, your reimbursement request has been reviewed.<br><br>
+       <strong style="color:${gold};">Description:</strong> ${esc(description)}<br>
+       ${amount ? `<strong style="color:${gold};">Amount:</strong> ${esc(amount)}<br>` : ""}
+       <strong style="color:${gold};">Decision:</strong> <strong style="color:${approved ? "#4ade80" : "#f87171"};">${approved ? "Approved — payment will be issued per your instructions" : "Not Approved"}</strong>
+       ${note ? `<br><br><strong style="color:${gold};">Note from leadership:</strong> ${esc(note)}` : ""}`,
+      "View Member Portal",
+      "https://northdallasalphas.com/member-portal.html",
+    );
+    const ok = await sendEmail(resendKey, from, [memberEmail], approved ? "Reimbursement Approved — North Dallas Alphas" : "Reimbursement Update — North Dallas Alphas", html);
+    return json({ sent: ok });
+  }
+
   return json({ error: "Unknown notification type: " + type }, 400);
 });
