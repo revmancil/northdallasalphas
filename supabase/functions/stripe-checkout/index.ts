@@ -274,9 +274,14 @@ serve(async (req) => {
     // Server-enforced late fee: if today is after Nov 15, the fee always applies
     // regardless of what the browser sent — prevents client-side bypass.
     const lateFeeCents   = parseInt(Deno.env.get("LATE_FEE_CENTS") ?? "1000", 10) || 1000;
-    const bldFundCents   = parseInt(String(payload.buildingFundCents ?? "5000"), 10) || 5000;
+    const bldFundCents   = parseInt(Deno.env.get("BUILDING_FUND_CENTS") ?? "5000", 10) || 5000;
     const serverNow      = new Date();
-    const serverNov15    = new Date(serverNow.getFullYear(), 10, 15); // month is 0-indexed
+    // If Jan–Aug, the deadline was Nov 15 of the prior year (dues still owed for current FY).
+    // If Sept–Dec, the deadline is Nov 15 of the current year (new FY collection window).
+    const deadlineYear   = serverNow.getMonth() <= 7
+      ? serverNow.getFullYear() - 1
+      : serverNow.getFullYear();
+    const serverNov15    = new Date(deadlineYear, 10, 15);
     const serverIsLate   = serverNow > serverNov15;
     const applyLateFee   = serverIsLate;  // server decides, not the browser
     const applyBldFund   = payload.buildingFund === true;
