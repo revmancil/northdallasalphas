@@ -110,7 +110,7 @@ function parseMonthDay(val: string | null): { month: number; day: number; year?:
   return null;
 }
 
-serve(async (_req) => {
+serve(async (req) => {
   const supabaseUrl  = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey   = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const resendKey    = Deno.env.get("RESEND_API_KEY") ?? "";
@@ -119,6 +119,13 @@ serve(async (_req) => {
 
   if (!supabaseUrl || !serviceKey || !resendKey) {
     return new Response("Server misconfiguration", { status: 500 });
+  }
+
+  // Require service role key as Bearer token so only authorized callers (cron) can trigger
+  const auth = req.headers.get("Authorization") ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (serviceKey && bearer !== serviceKey) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
   }
 
   const admin = createClient(supabaseUrl, serviceKey);
