@@ -237,10 +237,15 @@ serve(async (req) => {
       return json({ error: "Dues amount is not configured." }, 503);
     }
 
-    const applyLateFee   = payload.lateFee === true;
-    const applyBldFund   = payload.buildingFund === true;
+    // Server-enforced late fee: if today is after Nov 15, the fee always applies
+    // regardless of what the browser sent — prevents client-side bypass.
     const lateFeeCents   = parseInt(Deno.env.get("LATE_FEE_CENTS") ?? "1000", 10) || 1000;
     const bldFundCents   = parseInt(String(payload.buildingFundCents ?? "5000"), 10) || 5000;
+    const serverNow      = new Date();
+    const serverNov15    = new Date(serverNow.getFullYear(), 10, 15); // month is 0-indexed
+    const serverIsLate   = serverNow > serverNov15;
+    const applyLateFee   = serverIsLate;  // server decides, not the browser
+    const applyBldFund   = payload.buildingFund === true;
 
     const duesCategory      = trimStr(payload.duesCategory, 40)      || "renewing";
     const duesCategoryLabel = trimStr(payload.duesCategoryLabel, 120) || "Chapter Dues";
@@ -275,7 +280,7 @@ serve(async (req) => {
           unit_amount: lateFeeCents,
           product_data: {
             name: "Late Fee",
-            description: "Dues received after January 1 deadline",
+            description: "Dues received after November 15 deadline",
           },
         },
       });
