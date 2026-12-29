@@ -183,6 +183,40 @@ serve(async (req) => {
     return json({ url: session.url });
   }
 
+  // ── Late fee — no auth required, fixed $10 charge ────────────────────────
+  if (mode === "late_fee") {
+    const lateFeeCents = parseInt(Deno.env.get("LATE_FEE_CENTS") ?? "1000", 10) || 1000;
+    const fiscalYear   = trimStr(payload.fiscalYear, 10) || String(new Date().getFullYear() + 1);
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: email,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: lateFeeCents,
+            product_data: {
+              name: `Late Fee — Chapter Dues FY ${fiscalYear}`,
+              description: "Dues received after November 15 deadline — Xi Tau Lambda",
+            },
+          },
+        },
+        processingFeeLine(lateFeeCents),
+      ],
+      success_url: `${siteBase}/finance/late-fee.html?payment=success&name=${encodeURIComponent(fullName)}`,
+      cancel_url:  `${siteBase}/finance/late-fee.html?payment=cancelled`,
+      metadata: {
+        kind:       "late_fee",
+        full_name:  fullName,
+        phone,
+        email,
+        fiscal_year: fiscalYear,
+      },
+    });
+    return json({ url: session.url });
+  }
+
   if (mode === "dues") {
     const authHeader = req.headers.get("Authorization") ?? "";
     if (!authHeader.startsWith("Bearer ")) {

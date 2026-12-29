@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay Late Fee | North Dallas Alphas</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="../images/xtl-logo.png" type="image/png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --black: #0a0a0a; --dark: #111; --dark2: #181818;
+      --gold: #C9A84C; --gold-light: #E8C97A;
+      --gold-pale: rgba(201,168,76,0.08); --gold-pale2: rgba(201,168,76,0.15);
+      --white: #ffffff;
+      --gray-400: #9ca3af; --gray-600: #4b5563;
+      --green: #22c55e; --green-pale: rgba(34,197,94,0.1);
+      --red: #ef4444; --red-pale: rgba(239,68,68,0.1);
+    }
+    html, body { min-height: 100vh; background: var(--black); color: var(--white); font-family: 'Inter', sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 48px 16px 80px; }
+
+    .logo-wrap { text-align: center; margin-bottom: 32px; }
+    .logo-wrap img { width: 60px; height: 60px; object-fit: contain; margin-bottom: 10px; display: block; margin-inline: auto; }
+    .logo-wrap .chapter { font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+    .logo-wrap .title { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--white); margin-top: 4px; }
+
+    .card {
+      background: var(--dark);
+      border: 1px solid #222;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      overflow: hidden;
+    }
+    .card-header {
+      background: var(--dark2);
+      border-bottom: 1px solid #222;
+      padding: 22px 28px;
+      text-align: center;
+    }
+    .card-header h2 { font-size: 1.1rem; font-weight: 700; color: var(--white); }
+    .card-header p { font-size: 0.82rem; color: var(--gray-400); margin-top: 4px; }
+
+    .amount-banner {
+      background: var(--gold-pale2);
+      border-bottom: 1px solid rgba(201,168,76,0.25);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .amount-banner .label { font-size: 0.82rem; color: var(--gold); font-weight: 600; }
+    .amount-banner .amount { font-size: 1.75rem; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+    .card-body { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+
+    label { font-size: 0.8rem; font-weight: 600; color: var(--gray-400); display: block; margin-bottom: 6px; letter-spacing: 0.03em; }
+    input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: var(--white);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      padding: 11px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: var(--gold); }
+    input::placeholder { color: #555; }
+
+    .notice {
+      background: var(--gold-pale);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      color: var(--gray-400);
+      line-height: 1.6;
+    }
+    .notice strong { color: var(--gold); }
+
+    .pay-btn {
+      width: 100%;
+      background: var(--gold);
+      color: #000;
+      border: none;
+      border-radius: 9px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 800;
+      padding: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+      transition: opacity 0.15s;
+    }
+    .pay-btn:hover:not(:disabled) { opacity: 0.88; }
+    .pay-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .err-msg {
+      background: var(--red-pale);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 8px;
+      color: var(--red);
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      display: none;
+    }
+
+    /* ── Success state ── */
+    .success-card {
+      background: var(--dark);
+      border: 1px solid #222;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      padding: 48px 32px;
+      text-align: center;
+      display: none;
+    }
+    .success-card .icon { font-size: 2.5rem; color: var(--green); margin-bottom: 16px; }
+    .success-card h2 { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--white); margin-bottom: 8px; }
+    .success-card p { font-size: 0.88rem; color: var(--gray-400); line-height: 1.6; }
+    .success-card .name { color: var(--gold); font-weight: 700; }
+
+    .secure-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: #555;
+      margin-top: 20px;
+    }
+    .secure-note i { color: var(--gold); }
+  </style>
+</head>
+<body>
+
+<div class="logo-wrap">
+  <img src="../images/xtl-logo.png" alt="Xi Tau Lambda" onerror="this.style.display='none'" />
+  <div class="chapter">Xi Tau Lambda Chapter 607</div>
+  <div class="title">Alpha Phi Alpha</div>
+</div>
+
+<!-- Payment Form -->
+<div class="card" id="payCard">
+  <div class="card-header">
+    <h2>Chapter Dues — Late Fee</h2>
+    <p>FY 2027 &bull; Due after November 15, 2026 deadline</p>
+  </div>
+
+  <div class="amount-banner">
+    <span class="label">Amount Due</span>
+    <span class="amount">$10.00</span>
+  </div>
+
+  <div class="card-body">
+    <div>
+      <label for="lfName">Full Name</label>
+      <input type="text" id="lfName" placeholder="Brother Full Name" autocomplete="name" />
+    </div>
+    <div>
+      <label for="lfEmail">Email Address</label>
+      <input type="email" id="lfEmail" placeholder="your@email.com" autocomplete="email" />
+    </div>
+    <div>
+      <label for="lfPhone">Phone Number</label>
+      <input type="tel" id="lfPhone" placeholder="(555) 555-5555" autocomplete="tel" />
+    </div>
+
+    <div class="notice">
+      A <strong>processing fee</strong> will be added at checkout. The late fee applies to dues
+      payments received after the <strong>November 15, 2026</strong> deadline per chapter policy.
+    </div>
+
+    <div class="err-msg" id="lfErr"></div>
+
+    <button class="pay-btn" id="lfBtn" onclick="startCheckout()">
+      <i class="fas fa-lock"></i> Pay $10.00 Securely
+    </button>
+  </div>
+</div>
+
+<!-- Success state -->
+<div class="success-card" id="successCard">
+  <div class="icon"><i class="fas fa-check-circle"></i></div>
+  <h2>Payment Received</h2>
+  <p>Thank you, <span class="name" id="successName"></span>.<br>
+     Your late fee payment has been received. A receipt will be sent to your email.</p>
+</div>
+
+<!-- Cancelled state -->
+<div class="success-card" id="cancelCard" style="display:none;">
+  <div class="icon" style="color:var(--gray-400)"><i class="fas fa-times-circle"></i></div>
+  <h2 style="color:var(--gray-400)">Payment Cancelled</h2>
+  <p>Your payment was not completed. Please try again below.</p>
+</div>
+
+<div class="secure-note">
+  <i class="fas fa-shield-alt"></i>
+  Payments processed securely by Stripe
+</div>
+
+<script>
+const SUPABASE_URL     = 'https://fbjervpgxnbyntylabfr.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZiamVydnBneG5ieW50eWxhYmZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0NzU1ODksImV4cCI6MjA5MjA1MTU4OX0.cMGLe14EDNivZHREWvmE7QMHjb4V_STx0Mfbx7AT4dg';
+const STRIPE_FN_URL    = SUPABASE_URL + '/functions/v1/stripe-checkout';
+
+// Handle return from Stripe
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var status = params.get('payment');
+  var name   = params.get('name') || '';
+  if (status === 'success') {
+    document.getElementById('payCard').style.display = 'none';
+    document.getElementById('successName').textContent = decodeURIComponent(name) || 'Brother';
+    document.getElementById('successCard').style.display = 'block';
+  } else if (status === 'cancelled') {
+    document.getElementById('cancelCard').style.display = 'block';
+  }
+})();
+
+async function startCheckout() {
+  var name  = (document.getElementById('lfName').value  || '').trim();
+  var email = (document.getElementById('lfEmail').value || '').trim();
+  var phone = (document.getElementById('lfPhone').value || '').trim();
+  var errEl = document.getElementById('lfErr');
+  var btn   = document.getElementById('lfBtn');
+
+  errEl.style.display = 'none';
+  if (name.length < 2)                    { showErr('Please enter your full name.'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr('Please enter a valid email address.'); return; }
+  if (phone.replace(/\D/g,'').length < 7) { showErr('Please enter a valid phone number.'); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Redirecting to payment…';
+
+  try {
+    var res = await fetch(STRIPE_FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify({ mode: 'late_fee', fullName: name, email: email, phone: phone, fiscalYear: '2027' })
+    });
+    var data = await res.json();
+    if (!res.ok || !data.url) throw new Error(data.error || 'Could not start checkout.');
+    window.location.href = data.url;
+  } catch(e) {
+    showErr(e.message || 'An error occurred. Please try again.');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-lock"></i> Pay $10.00 Securely';
+  }
+}
+
+function showErr(msg) {
+  var el = document.getElementById('lfErr');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+</script>
+</body>
+</html>
